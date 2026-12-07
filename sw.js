@@ -1,9 +1,9 @@
-/* RushFit Service Worker（v19）
+/* RushFit Service Worker（v20）
    目标：断网 / 弱网时也能立刻打开。
    1) 安装时逐个预缓存，单个资源失败不影响 index.html 入库；
-   2) 页面导航「网络优先 + 2.5 s 超时回退缓存」：网络正常拿新版，断网或卡住就秒开缓存；
+   2) 页面导航「网络优先 + 1.5 s 超时回退缓存」：网络正常拿新版，断网或卡住就秒开缓存；
    3) 其余静态资源缓存优先 + 后台更新。 */
-const CACHE = 'rushfit-v24';
+const CACHE = 'rushfit-v26';
 const PAGE = './index.html';
 const ASSETS = [
   './index.html',
@@ -16,7 +16,7 @@ const ASSETS = [
   './icons/icon-maskable-512.png'
 ];
 
-const NET_WAIT = 2500;          /* 导航最多等网络这么久，超时就用缓存 */
+const NET_WAIT = 1500;          /* 导航最多等网络这么久，超时就用缓存 */
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
