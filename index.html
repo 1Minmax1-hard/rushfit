@@ -2437,11 +2437,11 @@ function macroOf(f, g){
 
 /* ================= 配平引擎（加权最小二乘 + 非负约束） ================= */
 var BAL_KEYS = [
-  { k:'p',     w:1.00, label:'蛋白' },
-  { k:'c',     w:0.60, label:'碳水' },
-  { k:'kcal',  w:0.45, label:'热量' },
-  { k:'f',     w:0.32, label:'脂肪' },
-  { k:'fiber', w:0.18, label:'纤维' }
+  { k:'p',     w:1.20, label:'蛋白' },
+  { k:'c',     w:0.70, label:'碳水' },
+  { k:'kcal',  w:0.50, label:'热量' },
+  { k:'f',     w:0.45, label:'脂肪' },
+  { k:'fiber', w:0.25, label:'纤维' }
 ];
 
 function gapNow(dateKey){
@@ -2494,11 +2494,13 @@ function solveBalance(dateKey, force){
       } else vars.push(f);
     });
 
-    /* 每个营养素的目标与尺度 */
+    /* 每个营养素的目标与固定尺度：尺度不再用「当前缺口」，
+       否则碳水只差 1 g 时尺度被压到 5，1 g 碳水的惩罚会比 1 g 蛋白大两个量级，
+       结果就是「宁可蛋白差 36 g 也不加蛋白粉」。 */
+    var FIXED_SCALE = { p:25, c:50, kcal:350, f:12, fiber:8 };
     var rows = BAL_KEYS.map(function(k){
       var tv = Math.max(0, g0[k.k] || 0);
-      var scale = (k.k === 'kcal') ? Math.max(200, tv) : Math.max(5, tv);
-      return { k:k.k, w:k.w, scale:scale, target:tv };
+      return { k:k.k, w:k.w, scale: FIXED_SCALE[k.k] || 20, target:tv };
     });
 
     var pCap = Math.max(0, g0.p) + 2;   /* 蛋白只允许四舍五入带来的 2 g 余量 */
@@ -2520,9 +2522,17 @@ function solveBalance(dateKey, force){
 
     function costOf(v){
       var t = totalsOf(v), c = 0;
+      var wset = window.__balW || null;          /* 调参用：临时覆盖权重 */
       for (var i4=0;i4<rows.length;i4++){
         var e = (t[rows[i4].k] - rows[i4].target) / rows[i4].scale;
-        c += rows[i4].w * e * e;
+        var ww = (wset && typeof wset[rows[i4].k] === 'number') ? wset[rows[i4].k] : rows[i4].w;
+        /* 蛋白没吃够时加权：允许蛋白类食材带一点碳水，先把这个洞补上 */
+        if (rows[i4].k === 'p' && t.p < rows[i4].target) ww *= (wset && wset.pBoost) ? wset.pBoost : 2.5;
+        /* 碳水 / 热量已经到缺口以上还要继续加，代价放大：
+           宁可蛋白差一点点，也不要为了凑蛋白把碳水或热量顶穿 */
+        if (rows[i4].k === 'c' && e > 0) ww *= (wset && wset.overC) ? wset.overC : 8.0;
+        if (rows[i4].k === 'kcal' && e > 0) ww *= (wset && wset.overK) ? wset.overK : 4.0;
+        c += ww * e * e;
       }
       if (t.p > pCap){
         var op = (t.p - pCap) / Math.max(10, rows[0].target);
@@ -3921,7 +3931,22 @@ function viewNutrition(){
             '<button class="btn ghost danger" data-action="clearBalance">全部清零</button></div>';
     html += balanceResultHtml(bal);
     if (bal.missing && bal.missing.length){
-      html += '<div class="miss-line"><b>还差一点：</b>已经到上限了，换一种同类食材就行。' +
+      var tips = [];
+      bal.missing.forEach(function (m) {
+        var key = m.cat === 'fat' ? 'f' : (m.cat === 'protein' ? 'p' : (m.cat === 'veg' ? 'fiber' : 'c'));
+        var need = m.cat === 'fat' ? bal.after.f : (m.cat === 'protein' ? bal.after.p : (m.cat === 'veg' ? bal.after.fiber : bal.after.c));
+        if (!(need > 0)) return;
+        var picks = suggestPicks(m.cat, need, key);
+        if (!picks.length) return;
+        var list = picks.map(function (p) { return Math.round(p.g) + ' g ' + trTxt(p.food.name); }).join(' + ');
+        tips.push(S.lang === 'en'
+          ? (trTxt(m.label) + ' short ' + Math.round(need) + ' g — add ' + list)
+          : (m.label + '还差 ' + Math.round(need) + ' g，加 ' + list));
+      });
+      html += '<div class="miss-line"><b>还差一点：</b>' +
+              (tips.length
+                ? tips.join(S.lang === 'en' ? '; ' : '；') + (S.lang === 'en' ? '.' : '。')
+                : (S.lang === 'en' ? 'Already at the limit — swap in another food from the same group.' : '已经到上限了，换一种同类食材就行。')) +
               '<span class="miss-btns">' +
               bal.missing.map(function(m){ return '<button class="btn sm" data-action="addCat" data-cat="' + m.cat + '">+ 加' + m.label + '</button>'; }).join('') +
               '</span></div>';
@@ -3938,6 +3963,28 @@ function viewNutrition(){
 }
 
 /* ---- 配平器用的小组件 ---- */
+/* 按类别推荐 1–2 个食材和克数：优先「目标营养素 ÷ 碳水」最高的，
+   这样补脂肪不会顺手把碳水拉爆。 */
+function suggestPicks(cat, need, key){
+  var pool = FOODS.filter(function(f){ return f.cat === cat && (f[key] || 0) > 0; });
+  pool.sort(function(a,b){
+    var ra = (a[key]||0) / Math.max(1, a.c || 1);
+    var rb = (b[key]||0) / Math.max(1, b.c || 1);
+    return rb - ra;
+  });
+  var out = [], remain = need;
+  pool.slice(0,2).forEach(function(f){
+    if (remain <= 2) return;
+    var per = f[key] || 0; if (!per) return;
+    var raw = remain / per * 100;
+    var g = Math.min(f.max || 300, Math.max(5, Math.round(raw / 5) * 5));
+    if (g < 5) return;
+    out.push({ food:f, g:g });
+    remain -= per * g / 100;
+  });
+  return out;
+}
+
 function balanceResultHtml(bal){
   var a = bal.after;
   var rows = [
@@ -6726,7 +6773,7 @@ document.addEventListener('visibilitychange', function () {
 
 /* 暴露给插件作者 */
 window.RushFit = { state:S, save:save, render:render, registerPlugin:registerPlugin,
-  body:function(){ return BM; }, targets:targets,
+  body:function(){ return BM; }, targets:targets, solveBalance:solveBalance,
   rest:{ start:startRest, stop:stopRest, left:rtLeft, resume:resumeRest,
          keep:function () { return { has: !!KEEP.el, playing: !!(KEEP.el && !KEEP.el.paused) }; } },
   t:trTxt };
