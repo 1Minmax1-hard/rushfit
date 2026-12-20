@@ -6,7 +6,7 @@ A **single-file, local-only** training and nutrition tool. Open it and it works 
 
 > It started from a specific annoyance: lifting apps and diet apps are two separate things. You schedule leg day on one, and the other still suggests a low-carb rest day. RushFit lets **one goal drive both training and eating** — switch to "Bulk" and weekly sets per muscle, RIR, rest intervals, cardio, calories and carb timing all move together.
 
-> Current version **v1.1.0** (2026-12-21) · see [Changelog (中文)](CHANGELOG.md)
+> Current version **v1.1.2** (2026-12-21) · see [Changelog (中文)](CHANGELOG.md)
 
 ## Screenshots
 
@@ -49,7 +49,7 @@ A **single-file, local-only** training and nutrition tool. Open it and it works 
 | **Import data** | Under Settings → Write your own you can import body data, custom foods, weigh-ins and past workouts from JSON — it only writes the dates you list and leaves other records alone. The same card holds a **prompt for an AI**: paste it with a screenshot from your scale or a training log and it returns text you can import |
 | **English / 中文** | Switch under Settings → Language; the choice is remembered |
 | **Font size & theme** | Settings → Display switches font size between 100 / 110 / 120 / 130% (default 110%, the whole layout scales together); appearance can be System / Light / Dark |
-| **Updates & offline** | While online the app checks for a new version in the background and shows "An update is available → Update and reopen"; when offline a small "Offline" notice appears and the cached page keeps working with all data saved locally |
+| **Updates & offline** | While online the app checks for and downloads new versions quietly in the background — the new version is used on your next open or refresh, with no update prompt interrupting you; when offline a small "Offline" notice appears and the cached page keeps working with all data saved locally |
 | **Multi-tab sync** | Open RushFit in as many tabs or windows of the same browser as you like — no more "Saving paused". Save anywhere and every other page picks up the latest records instantly, each keeping its own view |
 
 ## Quick start
