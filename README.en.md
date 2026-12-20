@@ -1,4 +1,4 @@
-**English** · [中文](README.md)
+**English** · [中文](README.md) · [Changelog (中文)](CHANGELOG.md)
 
 # RushFit · Training & Nutrition
 
@@ -6,13 +6,15 @@ A **single-file, local-only** training and nutrition tool. Open it and it works 
 
 > It started from a specific annoyance: lifting apps and diet apps are two separate things. You schedule leg day on one, and the other still suggests a low-carb rest day. RushFit lets **one goal drive both training and eating** — switch to "Bulk" and weekly sets per muscle, RIR, rest intervals, cardio, calories and carb timing all move together.
 
+> Current version **v1.1.0** (2026-12-21) · see [Changelog (中文)](CHANGELOG.md)
+
 ## Screenshots
 
 **Schedule · Chinese UI**
 
 ![RushFit schedule (Chinese)](screenshots/week-zh.png)
 
-**Schedule · English UI** — one tap to switch language, top right
+**Schedule · English UI** — switch language under Settings → Language
 
 ![RushFit schedule (English)](screenshots/week-en.png)
 
@@ -20,12 +22,14 @@ A **single-file, local-only** training and nutrition tool. Open it and it works 
 
 | Module | Details |
 |---|---|
-| **Guided tour** | First open (or when the tour itself is updated) walks you through six steps: pick a goal, pick a training method, import body data, read today's intake and score, use the "what's left" balancer, then set up your week. Everything but the target is dimmed; skippable, and replayable from Plugins → About → Show the tour |
+| **Today** | The default tab: today's workout card (progress ring, start / continue / review), four nutrition metrics, water, last 7 days activity and a recovery summary |
+| **Workout mode** | Start from Today's "Start workout / Continue workout" or the "Workout mode" button on today's panel in the week view: the session clock runs at the top and keeps counting while you switch to Nutrition, Trends and other pages — come back to Training to carry on; current set highlighted, auto-advance after each set, automatic rest countdown, prev / next exercise; optional feedback at the end |
+| **Guided tour** | First open (or when the tour itself is updated) walks you through six steps: pick a goal, pick a training method, import body data, read today's intake and score, use the "what's left" balancer, then set up your week. Everything but the target is dimmed; skippable, and replayable from Settings → About · Backup · Disclaimer → Replay the tour |
 | **Goal** | The first card on Templates: cut / tone / bulk / maintain / energy / performance. One tap recalculates calories, protein and carbs, with the method library right below |
 | **Schedule** | Week and month views, training days highlighted. Pick the session for any day (full-body A/B, upper/lower, push/pull/legs, or blank) and swap it later |
 | **Logging** | Tick sets off, add or remove sets freely, weight and reps carry over from last time. Swipe left to swap or delete, long-press to reorder |
 | **Progressive overload** | Each exercise shows "last 57 kg × 10, volume 1710 kg"; when you hit the top of the rep range it suggests "↑ try 62.5 kg" |
-| **Volume by muscle** | Weekly effective sets for 8 muscle groups (direct + 0.5 × indirect) against your target range, with one-tap catch-up |
+| **Muscle plan** | Weekly effective sets for 8 muscle groups (primary 1 per set, assisting 0.5) against your target range, switchable between planned and actually completed, with one-tap catch-up; past weeks show completed sets |
 | **RIR & rest** | Target RIR and rest interval on every exercise; tap "Rest 120s" to start a countdown (floating bar, +30 s / skip, beep and vibration) |
 | **Body model** | Weight, body fat, muscle mass and segmental data drive a figure plus FFMI / TDEE. Sex is selectable and the body-fat target is editable; activity is split into “daily activity (excl. training)” and “sessions per week” so a desk job can still train five times; works with incomplete data |
 | **Nutrition** | Eaten / target / gap, with different targets on training and rest days; daily TDEE split so the weekly total is conserved; sodium tracked against a 5 g salt (2000 mg) ceiling — the sodium naturally present in foods is added automatically, salt and sauces are manual |
@@ -35,12 +39,18 @@ A **single-file, local-only** training and nutrition tool. Open it and it works 
 | **Balancer** | Pick the foods you actually have; a weighted least-squares solve returns grams. **Same input, same output, every time.** Tap the lock icon to pin a food; long-press a food to reorder the list or drag it to the top of the page to remove it |
 | **Custom food** | Lives right under Quick log — enter macros per 100 g. **Add it once and it works everywhere**: quick log, balancing and the daily quota |
 | **Edit a food** | Long-press any chip under the balancing foods to enter edit mode, tap one to select it, then press **Edit** in the corner and change the numbers — saving overwrites that entry (built-ins included, and beef · lean vs beef · fatty are edited separately). Tap anywhere blank to finish |
+| **Muscle heat map** | Trends → Muscles: a body diagram coloured per muscle group (this week / last 7 / 14 / 30 days), with a ranking and breakdown |
+| **Training trends** | Trends → Training trends: exercise history and charts, body-weight trend, weekly capacity and set charts |
+| **Recovery** | Trends → Recovery: sleep, fatigue, soreness, readiness and duration × RPE per session, 7 / 14 / 30 / 90-day trends and insights; disable the whole module under Settings → Installed plugins → Recovery |
+| **Exercise library** | Schedule → Exercises: 61 movements with muscle-group filters and search; each has still demo photos (start / end frames), a technical lead, a four-step breakdown with common-mistake notes, variations and alternatives, in both languages |
 | **Method library** | 19 goal + split + prescription bundles, sorted by your current goal and marked ★; apply the whole thing or just the split |
-| **Templates** | Save once, reuse for three months, with a review reminder |
-| **Plugins** | Six built-in toggles (muscle tags **on by default**; Daily portions **off by default** — turn it on to work back from your target to per-meal amounts) and a tiny API to write your own |
+| **Templates** | Quick edit (top right of the week) saves the current week — or this week + next — as a template, auto-named. In Templates → My templates tap Apply and pick 4 / 8 / 12 weeks; a 1-week template repeats, a 2-week one alternates |
+| **Plugins** | Settings → Installed plugins: six built-in toggles (muscle tags **on by default**; Daily portions **off by default**) plus Recovery (on by default), and a tiny API to write your own |
 | **Import data** | Under Settings → Write your own you can import body data, custom foods, weigh-ins and past workouts from JSON — it only writes the dates you list and leaves other records alone. The same card holds a **prompt for an AI**: paste it with a screenshot from your scale or a training log and it returns text you can import |
 | **English / 中文** | Switch under Settings → Language; the choice is remembered |
-| **Font size** | Settings → Display switches between 100 / 110 / 120 / 130%, default 110%. The whole layout scales up together — type, line height and spacing — so text never spills out of its card |
+| **Font size & theme** | Settings → Display switches font size between 100 / 110 / 120 / 130% (default 110%, the whole layout scales together); appearance can be System / Light / Dark |
+| **Updates & offline** | While online the app checks for a new version in the background and shows "An update is available → Update and reopen"; when offline a small "Offline" notice appears and the cached page keeps working with all data saved locally |
+| **Multi-tab sync** | Open RushFit in as many tabs or windows of the same browser as you like — no more "Saving paused". Save anywhere and every other page picks up the latest records instantly, each keeping its own view |
 
 ## Quick start
 
@@ -77,9 +87,9 @@ Open <https://1minmax1-hard.github.io/rushfit/> in **Chrome** (recommended; othe
 
 ### Backups
 
-The Plugins page has **Export / Import**. Export weekly — browsers can evict localStorage (long periods without opening, or clearing site data). The export is a complete JSON file **including body data, custom foods and every training / food log**, so importing it on a new phone brings everything back.
+Under **Settings → About · Backup · Disclaimer** there is **Export backup / Import backup**. Export weekly — browsers can evict localStorage (long periods without opening, or clearing site data). The export is a complete JSON file **including body data, custom foods and every training / food log**, so importing it on a new phone brings everything back.
 
-If you only want to move body data and the foods you added yourself, use **Plugins → Write your own → Import data** instead: it writes those two and leaves your logs untouched. No file yet? Switch to **Prompt**, paste it into an AI with a screenshot of your scale or health app, and use the file it returns.
+If you only want to move body data and the foods you added yourself, use **Settings → Write your own → Import data** instead: it writes those two and leaves your logs untouched. No file yet? Switch to **Prompt**, paste it into an AI with a screenshot of your scale or health app, and use the file it returns.
 
 Minimal format (every field is optional — anything missing will not overwrite what you already have; food values are per 100 g, and `per` is rescaled automatically when it is not 100):
 
@@ -117,6 +127,7 @@ Switch the interface under **Settings → Language**; the choice is stored local
 
 - **USDA FoodData Central** — public domain (CC0 1.0), e.g. raw/cooked chicken breast (FDC 171077, 171477)
 - **China Food Composition Tables, 6th ed.** — rice, noodles, beef, shrimp, eggs, vegetables, fruit (values cited with attribution; the table itself is not reproduced)
+- **Free Exercise DB** — exercise demo photos (start / end frames combined), Unlicense public domain — <https://github.com/yuhonas/free-exercise-db>
 - **ISSN 2017 position stand** — protein 1.4–2.0 g/kg
 - Training prescriptions follow Schoenfeld 2016/2017, Refalo 2023, Robinson 2024, Spiering 2021, Willis 2012, Wender 2022 and others; each is cited in the UI
 
@@ -135,6 +146,7 @@ repo root/
 ├── sw.js                   # service worker (offline cache)
 ├── icons/                  # app icons
 ├── screenshots/            # README images
+├── CHANGELOG.md            # release history (中文)
 ├── .github/FUNDING.yml     # sponsor links
 ├── LICENSE                 # full AGPL-3.0 text
 ├── README.md               # Chinese readme

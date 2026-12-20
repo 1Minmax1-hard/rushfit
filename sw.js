@@ -1,97 +1,129 @@
-/* RushFit Service Worker（v20）
-   目标：断网 / 弱网时也能立刻打开。
-   1) 安装时逐个预缓存，单个资源失败不影响 index.html 入库；
-   2) 页面导航「网络优先 + 1.5 s 超时回退缓存」：网络正常拿新版，断网或卡住就秒开缓存；
-   3) 其余静态资源缓存优先 + 后台更新。 */
-const CACHE = 'rushfit-v29';
-const PAGE = './index.html';
-const ASSETS = [
-  './index.html',
-  './',
-  './manifest.webmanifest',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/apple-touch-icon.png',
-  './icons/favicon-64.png',
-  './icons/icon-maskable-512.png'
-];
+/* RushFit offline shell. Change BUILD and the HTML marker together. */
+const BUILD = 53;
+const SCOPE = self.registration.scope;
+const CACHE_PREFIX = 'rushfit-shell:' + SCOPE + ':';
+const CACHE = CACHE_PREFIX + BUILD;
+const PAGE_URL = new URL('index.html', SCOPE);
+const PAGE = PAGE_URL.href;
+const ROOT_PATH = new URL(SCOPE).pathname;
+const MARKER = '<meta name="rushfit-build" content="' + BUILD + '">';
+const ASSETS = new Map([
+  ['manifest.webmanifest', ['application/manifest+json', 'application/json', 'application/octet-stream']],
+  ...['icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-64.png', 'icon-maskable-512.png']
+    .map(name => ['icons/' + name, ['image/png']])
+].map(([path, types]) => [new URL(path, SCOPE).href, types]));
 
-const NET_WAIT = 1500;          /* 导航最多等网络这么久，超时就用缓存 */
-
-self.addEventListener('install', (e) => {
-  e.waitUntil((async () => {
-    const c = await caches.open(CACHE);
-    /* 逐个 add：任何一个 404 都不会让整批缓存失败（addAll 是原子的） */
-    await Promise.all(ASSETS.map(u =>
-      c.add(new Request(u, { cache: 'reload' })).catch(() => {})
-    ));
-    /* 兜底再确认一次首页在缓存里 */
-    const ok = await c.match(PAGE) || await c.match('./');
-    if (!ok) {
-      try {
-        const res = await fetch(PAGE, { cache: 'reload' });
-        if (res && res.ok) await c.put(PAGE, res.clone());
-      } catch (err) {}
-    }
-    await self.skipWaiting();
-  })());
-});
-
-self.addEventListener('activate', (e) => {
-  e.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
-    await self.clients.claim();
-  })());
-});
-
-function putInCache(req, res) {
-  if (!res || !res.ok) return;
-  const copy = res.clone();
-  caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+async function fetchBounded(resource, options, consume) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(resource, { ...options, signal: controller.signal });
+    return consume ? await consume(response) : response;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-function delay(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
+function cacheable(response, url, types) {
+  const type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  return response.status === 200 && !response.redirected && response.url === url && types.includes(type);
 }
 
-self.addEventListener('fetch', (e) => {
-  const req = e.request;
-  if (req.method !== 'GET') return;
-
-  let url;
-  try { url = new URL(req.url); } catch (err) { return; }
-  if (url.origin !== self.location.origin) return;
-
-  if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
-    e.respondWith((async () => {
-      const cached = await caches.match(req) || await caches.match(PAGE) || await caches.match('./');
-      const net = fetch(req).then(res => {
-        if (res && res.ok) putInCache(req, res);
-        return res;
-      }).catch(() => null);
-
-      if (!cached) {
-        const res = await net;
-        return res || new Response('当前处于离线状态，且本机还没有缓存页面。请联网后再打开一次。',
-          { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    // Cache only the verified static shell, including on hosts with HTTP caching disabled.
+    await fetchBounded(PAGE, { cache: 'no-store' }, async response => {
+      const type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      // Some static hosts redirect index.html to the directory URL.
+      if (response.status !== 200 || (response.url !== PAGE && response.url !== SCOPE) ||
+          type !== 'text/html' || !(await response.clone().text()).includes(MARKER)) {
+        throw new Error('RushFit shell missing or build does not match');
       }
-      /* 网络先回来就用新的；超过 2.5 s 还没回来，先用缓存把页面开起来，
-         后台那次请求仍会把新版写进缓存，下次打开就是新的。 */
-      const first = await Promise.race([net, delay(NET_WAIT).then(() => null)]);
-      if (first && first.ok) return first;
-      return cached;
-    })());
+      await cache.put(PAGE, response);
+    });
+    // The single HTML file is required. Optional icons and manifest can be recovered later.
+    await Promise.allSettled([...ASSETS].map(([url, types]) =>
+      fetchBounded(url, { cache: 'no-store' }, async response => {
+        if (cacheable(response, url, types)) await cache.put(url, response);
+      })
+    ));
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    try {
+      const keys = await caches.keys();
+      const stale = keys.filter(key => {
+        if (!key.startsWith(CACHE_PREFIX)) return false;
+        const build = key.slice(CACHE_PREFIX.length);
+        return /^\d+$/.test(build) && Number(build) < BUILD;
+      });
+      // 顺手清掉旧架构（rushfit-vNN）留下的缓存
+      const legacy = keys.filter(key => /^rushfit-v\d+$/.test(key));
+      await Promise.allSettled(stale.concat(legacy).map(key => caches.delete(key)));
+    } finally {
+      await self.clients.claim();
+    }
+  })());
+});
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'RUSHFIT_APPLY_UPDATE' && event.source?.type === 'window') {
+    event.waitUntil(self.skipWaiting());
+  }
+});
+
+async function cachedResponse(url) {
+  try {
+    const cache = await caches.open(CACHE);
+    return await cache.match(url);
+  } catch {
+    return undefined;
+  }
+}
+
+async function servePage(request) {
+  // Keep the loaded page and its cache on one build until the new worker takes over.
+  const shell = await cachedResponse(PAGE);
+  if (shell) return shell;
+  try {
+    return await fetchBounded(request, { cache: 'no-store' });
+  } catch {
+    return new Response('RushFit：此设备还没有离线页面，请联网打开一次。\nRushFit: Open once while online to prepare offline access.', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
+    });
+  }
+}
+
+async function serveAsset(url, types) {
+  const cached = await cachedResponse(url);
+  if (cached) return cached;
+  try {
+    return await fetchBounded(url, { cache: 'no-store' }, async response => {
+      if (cacheable(response, url, types)) {
+        try {
+          const cache = await caches.open(CACHE);
+          await cache.put(url, response.clone());
+        } catch { /* The network response is still usable. */ }
+      }
+      return response;
+    });
+  } catch {
+    return new Response(null, { status: 503 });
+  }
+}
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== PAGE_URL.origin) return;
+  if (request.mode === 'navigate' && (url.pathname === ROOT_PATH || url.pathname === PAGE_URL.pathname)) {
+    event.respondWith(servePage(request));
     return;
   }
-
-  e.respondWith(
-    caches.match(req).then(hit => {
-      const net = fetch(req).then(res => {
-        putInCache(req, res);
-        return res;
-      }).catch(() => hit);
-      return hit || net;
-    })
-  );
+  if (ASSETS.has(url.href)) event.respondWith(serveAsset(url.href, ASSETS.get(url.href)));
 });
