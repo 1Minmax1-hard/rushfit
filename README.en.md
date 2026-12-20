@@ -6,7 +6,9 @@ A **single-file, local-only** training and nutrition tool. Open it and it works 
 
 > It started from a specific annoyance: lifting apps and diet apps are two separate things. You schedule leg day on one, and the other still suggests a low-carb rest day. RushFit lets **one goal drive both training and eating** — switch to "Bulk" and weekly sets per muscle, RIR, rest intervals, cardio, calories and carb timing all move together.
 
-> Current version **v1.1.2** (2026-12-21) · see [Changelog (中文)](CHANGELOG.md)
+> Current version **v1.1.4** (2026-12-21) · see [Changelog (中文)](CHANGELOG.md)
+
+Choose a muscle group, exercise or time range in Trends. The list closes after selection. Cancel keeps the previous choice. Body Model uses the muscle map silhouette and shows separate measurements for the trunk and each limb.
 
 ## Screenshots
 

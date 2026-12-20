@@ -26,7 +26,7 @@
 <title>RushFit · 训练与营养</title>
 <meta name="description" content="单文件、纯本地的训练与营养工具：周计划、肌群训练计划、渐进超负荷、配平与缺口换算。数据只存在本地。">
 <meta name="theme-color" content="#0d6e63">
-<meta name="rushfit-build" content="55">
+<meta name="rushfit-build" content="57">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -1444,6 +1444,19 @@ body:has(#wellDialog[open]){overflow:hidden}
 .plug .switch:before{content:"";position:absolute;inset:-6px 0}
 .session-clock{margin:12px 0;flex-wrap:wrap}
 .session-clock time{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700}
+
+button.input.trend-picker{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;width:100%;min-height:44px;text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer;background:var(--panel);color:var(--ink)}
+.trend-picker:after{content:'⌄';color:var(--ink-2)}
+.trend-picker:disabled{opacity:.55}
+.trend-chart-head button.trend-picker{width:auto}
+dialog.trend-options{padding:8px;margin:auto;border:1px solid var(--line);border-radius:16px;width:min(92vw,400px);max-height:72vh;overflow:auto;overscroll-behavior:contain;color:var(--ink);background:var(--panel)}
+.trend-options::backdrop{background:#10231f66}
+.trend-options button,.trend-options strong{display:block;width:100%;padding:12px;border:0;text-align:left;font:inherit;color:inherit;background:var(--panel);border-radius:9px}
+.trend-options button{min-height:46px;cursor:pointer;touch-action:manipulation}
+.trend-options button:first-child{position:sticky;top:0;text-align:right;color:var(--accent-2)}
+.trend-options strong{font-size:13px;color:var(--ink-2)}
+.trend-options button[aria-pressed=true],.trend-options button:hover{background:var(--accent-soft);color:var(--accent-2);font-weight:600}
+.trend-options button[aria-pressed=true]:after{content:' ✓'}
 </style>
 </head>
 <body>
@@ -1880,7 +1893,7 @@ const REPO_URL = 'https://github.com/1Minmax1-hard/rushfit';
 
 /* ---------- 版本号 ---------- */
 /* 只用于「关于」页显示；改版本号时记得同步 sw.js 的 CACHE 名 */
-const APP_VERSION = '1.1.2';
+const APP_VERSION = '1.1.4';
 
 /* ---------- 默认状态种子 ---------- */
 /* 首次打开时的示例数据（中性占位，不是任何真实用户的数据）
@@ -5040,7 +5053,6 @@ function segState(v, range){
   if (v > range[1]) return 'high';
   return 'ok';
 }
-function segTextColor(state){return (state==='ok'||state==='high')?'#ffffff':'#24322e';}
 
 /* 身体模型人形：与「肌群热图」共用同一套人物模型（同轮廓、同部位路径），
    按分段肌肉量相对参考区间上色。正面视角：画面左侧是本人右侧（右臂 / 右腿）。 */
@@ -5081,10 +5093,10 @@ function bodySvg(p){
   s+=segment(Z.quad,'legR','legL');
   s+=segment(Z.inner,'legR','legL');
   s+=segment(Z.calfFront,'legR','legL');
-  /* 躯干数值直接写在身上（文字颜色随底色深浅切换） */
-  var tFill=segTextColor(states.torso);
-  s+='<text x="80" y="116" font-size="10" fill="'+tFill+'" fill-opacity=".82" text-anchor="middle">'+uiText('躯干','Trunk')+'</text>';
-  s+='<text x="80" y="133" font-size="13" font-weight="700" fill="'+tFill+'" text-anchor="middle">'+fmt(p.segTorso)+'</text>';
+  /* 躯干数值放在人物右上角（贴近肩部，用短引线指向躯干） */
+  s+='<line x1="142" y1="56" x2="110" y2="65" stroke="var(--line)" stroke-width="1"/>';
+  s+='<text class="seg-name" x="146" y="52" font-size="10" text-anchor="start">'+uiText('躯干','Trunk')+'</text>';
+  s+='<text class="seg-val seg-'+states.torso+'" x="146" y="67" font-size="12" text-anchor="start">'+fmt(p.segTorso)+'</text>';
   /* 左右两侧标签 + 引线 */
   s+='<line x1="13" y1="141" x2="-16" y2="141" stroke="var(--line)" stroke-width="1"/>'+sideLabel(-20,141,'end',uiText('右臂','Right arm'),p.segArmR,states.armR);
   s+='<line x1="147" y1="141" x2="176" y2="141" stroke="var(--line)" stroke-width="1"/>'+sideLabel(180,141,'start',uiText('左臂','Left arm'),p.segArmL,states.armL);
@@ -6126,15 +6138,92 @@ function viewExerciseTrend(){
     historyChart(rows,metric)+'</section>';
 }
 
+function syncTrendCard(card,markup,keepChildren){
+  var template=document.createElement('template');
+  template.innerHTML=trTxt(markup);
+  var next=template.content.firstElementChild;
+  for(var i=0;i<keepChildren;i++){
+    var before=card.children[i],after=next.children[i];
+    var oldSelects=Array.from(before.querySelectorAll('select'));
+    var newSelects=Array.from(after.querySelectorAll('select'));
+    oldSelects.forEach(function(current,j){
+      var replacement=newSelects[j];
+      if(!replacement)return;
+      if(current.id!==replacement.id){current.replaceWith(replacement);return;}
+      var value=replacement.value;
+      var signature=function(select){return Array.from(select.options).map(function(option){
+        return [option.value,option.text,option.disabled,option.parentElement.tagName==='OPTGROUP'?option.parentElement.label:''];
+      });};
+      if(JSON.stringify(signature(current))!==JSON.stringify(signature(replacement)))current.innerHTML=replacement.innerHTML;
+      current.disabled=replacement.disabled;
+      if(current.value!==value)current.value=value;
+    });
+  }
+  while(card.children.length>keepChildren)card.lastElementChild.remove();
+  Array.from(next.children).slice(keepChildren).forEach(function(child){card.appendChild(child);});
+  mountTrendPickers();
+  card.querySelectorAll('.exercise-chart-scroll').forEach(function(scroll){scroll.scrollLeft=scroll.scrollWidth;});
+}
 function refreshExerciseTrend(controlId){
   var card=document.querySelector('.exercise-trend-card');
   if(!card)return;
-  card.outerHTML=trTxt(viewExerciseTrend());
-  document.querySelectorAll('.exercise-trend-card .exercise-chart-scroll').forEach(function(scroll){scroll.scrollLeft=scroll.scrollWidth;});
-  var control=controlId?el(controlId):document.querySelector('.history-tabs [aria-pressed=true]');
-  /* 下拉框（select）刷新后不重新聚焦，否则移动端系统选择器会再弹出来 */
-  if(control&&control.tagName!=='SELECT')control.focus({preventScroll:true});
+  syncTrendCard(card,viewExerciseTrend(),3);
+  // A metric button may retain keyboard focus; never refocus a native picker.
+  if(!controlId){
+    var control=card.querySelector('.history-tabs [aria-pressed=true]');
+    if(control)control.focus({preventScroll:true});
+  }
 }
+
+
+function mountTrendPickers(){
+  if(!window.HTMLDialogElement||!HTMLDialogElement.prototype.showModal)return;
+  document.querySelectorAll('.exercise-trend-card select,.weight-history select,.heat-card #heatRange').forEach(function(sel){
+    var trigger=sel.previousElementSibling;
+    if(!trigger||trigger.dataset.picker!==sel.id){
+      if(trigger&&trigger.dataset.picker)trigger.remove();
+      trigger=document.createElement('button');
+      trigger.type='button';trigger.className='input trend-picker';
+      trigger.dataset.picker=sel.id;trigger.setAttribute('aria-haspopup','dialog');
+      sel.before(trigger);sel.hidden=true;sel.style.display='none';
+      trigger.onclick=function(event){
+        event.preventDefault();
+        if(document.querySelector('.trend-options[open]'))return;
+        var dialog=document.createElement('dialog'),close=document.createElement('button');
+        dialog.className='trend-options';dialog.setAttribute('aria-label',trigger.getAttribute('aria-label'));
+        close.type='button';close.textContent=uiText('取消','Cancel');close.onclick=function(){dialog.close();};
+        dialog.append(close);
+        var group=null,chosen=null;
+        Array.from(sel.options).forEach(function(opt){
+          if(opt.disabled)return;
+          if(opt.parentElement.tagName==='OPTGROUP'&&group!==opt.parentElement){
+            group=opt.parentElement;
+            var heading=document.createElement('strong');heading.textContent=group.label;dialog.append(heading);
+          }
+          var btn=document.createElement('button');btn.type='button';btn.textContent=opt.text;
+          btn.setAttribute('aria-pressed',String(opt.selected));if(opt.selected)chosen=btn;
+          btn.onclick=function(e){
+            e.stopPropagation();
+            if(!dialog.open)return;
+            dialog.close();dialog.remove();
+            if(sel.isConnected&&sel.value!==opt.value){
+              sel.value=opt.value;sel.dispatchEvent(new Event('change',{bubbles:true}));
+            }
+          };
+          dialog.append(btn);
+        });
+        dialog.onclose=function(){dialog.remove();};
+        dialog.onclick=function(e){if(e.target===dialog)dialog.close();};
+        document.body.append(dialog);dialog.showModal();
+        if(chosen){chosen.focus({preventScroll:true});chosen.scrollIntoView({block:'center'});}
+      };
+    }
+    trigger.disabled=sel.disabled;
+    trigger.textContent=sel.selectedOptions[0]?.text||'';
+    trigger.setAttribute('aria-label',(sel.getAttribute('aria-label')||sel.closest('label')?.firstChild?.textContent||'')+' '+trigger.textContent);
+  });
+}
+
 
 var heatDays=0, heatChoice='',heatMode='primary';
 var heatGroups=[
@@ -6229,8 +6318,8 @@ function viewHeat(){
 }
 function refreshHeat(focus){
   var card=document.querySelector('.heat-card');if(!card)return;
-  card.outerHTML=trTxt(viewHeat());
-  var target=focus==='period'?el('heatRange'):focus==='button'?document.querySelector('.hm-list [aria-pressed=true]'):null;
+  card.outerHTML=trTxt(viewHeat());mountTrendPickers();
+  var target=focus==='button'?document.querySelector('.hm-list [aria-pressed=true]'):null;
   if(target&&target.tagName!=='SELECT')target.focus({preventScroll:true});
 }
 
@@ -7365,7 +7454,7 @@ document.addEventListener('keydown',function(e){
 },true);
 function render(){
   var previous=controlKey(document.activeElement),hadSheet=!!document.querySelector('#view .sheet');
-  try { renderNow(); enhanceControls(previous,hadSheet); }
+  try { renderNow(); enhanceControls(previous,hadSheet); mountTrendPickers(); }
   catch (err){
     var box = document.getElementById('view');
     if (box){
@@ -8276,10 +8365,7 @@ document.addEventListener('change', function (e) {
   if(t.id==='heatRange'&&[0,7,14,30].includes(+t.value)){heatDays=+t.value;refreshHeat('period');return;}
   if(t.id==='weightRange'&&['8','20','all'].includes(t.value)){
     weightRange=t.value;
-    t.closest('.weight-history').outerHTML=trTxt(viewWeightTrend());
-    var sc=document.querySelector('.weight-history .exercise-chart-scroll');
-    if(sc)sc.scrollLeft=sc.scrollWidth;
-    return;
+    syncTrendCard(t.closest('.weight-history'),viewWeightTrend(),1);return;
   }
   if(/^(add|trend)Muscle[01]$/.test(t.id)){
     var scope=t.id.startsWith('add')?'add':'trend',pair=mf[scope],ix=Number(t.id.slice(-1));
