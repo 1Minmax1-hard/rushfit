@@ -26,7 +26,7 @@
 <title>RushFit · 训练与营养</title>
 <meta name="description" content="单文件、纯本地的训练与营养工具：周计划、肌群训练计划、渐进超负荷、配平与缺口换算。数据只存在本地。">
 <meta name="theme-color" content="#0d6e63">
-<meta name="rushfit-build" content="53">
+<meta name="rushfit-build" content="54">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -148,7 +148,6 @@ p{margin:0}
 
 .pwa-notice:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .pwa-notice{margin:8px clamp(12px,2vw,26px) 0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink-2);font-size:13px}
-.pwa-notice-actions{display:flex;gap:6px;flex-wrap:wrap}
 .view{padding:22px 26px 70px;max-width:1320px;width:100%;margin:0 auto}
 
 /* ---------- 通用组件 ---------- */
@@ -1489,10 +1488,6 @@ body:has(#wellDialog[open]){overflow:hidden}
     </header>
     <div class="pwa-notice" id="pwaNotice" hidden>
       <span id="pwaNoticeText" role="status"></span>
-      <div class="pwa-notice-actions" id="pwaNoticeActions" hidden>
-        <button type="button" class="btn sm primary" id="pwaApply"></button>
-        <button type="button" class="btn sm ghost" id="pwaLater"></button>
-      </div>
     </div>
     <div class="view" id="view"></div>
   </main>
@@ -1875,7 +1870,7 @@ const REPO_URL = 'https://github.com/1Minmax1-hard/rushfit';
 
 /* ---------- 版本号 ---------- */
 /* 只用于「关于」页显示；改版本号时记得同步 sw.js 的 CACHE 名 */
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.1.1';
 
 /* ---------- 默认状态种子 ---------- */
 /* 首次打开时的示例数据（中性占位，不是任何真实用户的数据）
@@ -9432,59 +9427,31 @@ window.RushFit = { state:S, save:save, render:render, registerPlugin:registerPlu
 window.FitOS = window.RushFit;   // 旧名保留，避免老插件失效
 window.RushFit.guide = Guide;      // 指引也可以手动重放：RushFit.guide.start()
 
-/* PWA updates are installed in the background and applied on request. */
+/* PWA：后台静默更新。发现新版本时直接让新的 Service Worker 接管并清掉旧缓存，
+   当前页面不打断；下次打开或刷新就是新版。不再显示「有新版本可用 → 更新并重开」提示条，
+   只在断网时提示「当前离线」。「设置 → 关于 → 检查更新」仍可手动检查。 */
 var pwaRefreshNotice, pwaCheckUpdate;
 if(!location.pathname.endsWith('/index-guide.html')&&'serviceWorker' in navigator&&window.isSecureContext&&['https:','http:'].includes(location.protocol)){
   var swContainer=navigator.serviceWorker,registration=null,registering=null,checking=null;
-  var controller=swContainer.controller,refreshReady=false,dismissed=false,lastCheck=0;
-  var applyWorker=null,applyTimer=null,editRevision=0,applyRevision=0;
-  var drafts=new Set();
-  var notice=el('pwaNotice'),noticeText=el('pwaNoticeText'),noticeActions=el('pwaNoticeActions');
-  var applyButton=el('pwaApply'),laterButton=el('pwaLater');
+  var lastCheck=0;
+  var notice=el('pwaNotice'),noticeText=el('pwaNoticeText');
   function pwaText(zh,en){return S.lang==='en'?en:zh;}
 
   pwaRefreshNotice=function(){
     var offline=navigator.onLine===false;
-    var hasUpdate=!!(registration&&registration.waiting)||refreshReady||!!applyWorker;
-    var showUpdate=hasUpdate&&!dismissed;
-    var showCheck=showUpdate||offline;
-    notice.hidden=!showCheck;
-    noticeActions.hidden=!showUpdate;
-    noticeActions.style.display=showUpdate?'flex':'none';
-    noticeText.textContent=applyWorker?pwaText('正在切换版本…','Applying update…'):
-      showUpdate?pwaText('有新版本可用','An update is available'):
-      pwaText('当前离线','Offline');
-    applyButton.textContent=refreshReady?pwaText('刷新到新版','Reload to update'):pwaText('更新并重开','Update and reopen');
-    laterButton.textContent=pwaText('稍后','Later');
-    applyButton.disabled=!!applyWorker;
-    laterButton.disabled=!!applyWorker;
+    notice.hidden=!offline;
+    noticeText.textContent=pwaText('当前离线','Offline');
   };
 
-  function trackDraft(event){
-    var field=event.target;
-    if(field.matches&&field.matches('input:not([type="file"]), textarea, select')){
-      editRevision++;
-      if(field.matches('select')){
-        var initial=Array.from(field.options).find(function(option){return option.defaultSelected;})||field.options[0];
-        if(initial&&field.value===initial.value)drafts.delete(field);
-        else drafts.add(field);
-      }else if(field.matches('input[type="checkbox"], input[type="radio"]')){
-        if(field.checked===field.defaultChecked)drafts.delete(field);
-        else drafts.add(field);
-      }else if(field.value===field.defaultValue&&!field.validity?.badInput)drafts.delete(field);
-      else drafts.add(field);
-      drafts.forEach(function(input){if(!input.isConnected)drafts.delete(input);});
-    }
+  /* 已有页面受旧版本 Service Worker 控制时，让新版本在装好后直接接管（不刷新当前页面） */
+  function applyWaiting(worker){
+    if(!worker||!swContainer.controller||worker.state!=='installed')return;
+    try{ worker.postMessage({type:'RUSHFIT_APPLY_UPDATE'}); }catch(e){}
   }
-  document.addEventListener('input',trackDraft,true);
-  document.addEventListener('change',trackDraft,true);
-
   function observeInstallation(worker){
     if(!worker)return;
-    worker.addEventListener('statechange',function(){
-      if(worker.state==='installed')dismissed=false;
-      pwaRefreshNotice();
-    });
+    applyWaiting(worker);
+    worker.addEventListener('statechange',function(){applyWaiting(worker);});
   }
 
   function registerRushFit(){
@@ -9494,7 +9461,7 @@ if(!location.pathname.endsWith('/index-guide.html')&&'serviceWorker' in navigato
       registration=reg;
       reg.addEventListener('updatefound',function(){observeInstallation(reg.installing);});
       observeInstallation(reg.installing);
-      pwaRefreshNotice();
+      if(reg.waiting)applyWaiting(reg.waiting);
       return reg;
     }).finally(function(){registering=null;});
     return registering;
@@ -9505,60 +9472,24 @@ if(!location.pathname.endsWith('/index-guide.html')&&'serviceWorker' in navigato
       if(manual)toast(pwaText('联网后可检查更新','Connect to check for updates'));
       return;
     }
-    if(manual&&(refreshReady||registration?.waiting)){
-      dismissed=false;pwaRefreshNotice();return;
-    }
     if(checking||(!manual&&Date.now()-lastCheck<60000))return;
     lastCheck=Date.now();
     checking=registerRushFit().then(function(reg){return reg.update();}).then(function(){
-      if(manual){
-        dismissed=false;
-        if(!registration.waiting&&!refreshReady){
-          toast(registration.installing?pwaText('正在下载更新','Downloading update'):pwaText('暂未发现新版本','No update found'));
-        }
+      var reg=registration;
+      if(reg){
+        if(reg.waiting)applyWaiting(reg.waiting);
+        if(reg.installing)observeInstallation(reg.installing);
       }
-      pwaRefreshNotice();
+      if(manual){
+        var pending=reg&&(reg.installing||reg.waiting);
+        toast(pending?pwaText('发现新版本，正在后台准备：刷新页面或下次打开时生效','New version found and preparing in the background — refresh or reopen to use it')
+                     :pwaText('已是最新版本','You are on the latest version'));
+      }
     }).catch(function(){
       if(manual)toast(pwaText('未能检查更新，请稍后重试','Could not check for updates. Try again later.'));
     }).finally(function(){checking=null;});
   };
 
-  swContainer.addEventListener('controllerchange',function(){
-    var next=swContainer.controller;
-    var ownUpdate=applyWorker&&next===applyWorker;
-    var replaced=controller&&next&&controller!==next;
-    controller=next;
-    if(applyTimer)clearTimeout(applyTimer);
-    applyWorker=null;
-    if(!ownUpdate&&!replaced){pwaRefreshNotice();return;}
-    refreshReady=true;dismissed=false;
-    if(ownUpdate&&editRevision===applyRevision&&!saveFailed&&!loadBlocked){
-      location.reload();return;
-    }
-    pwaRefreshNotice();
-  });
-
-  applyButton.addEventListener('click',function(){
-    if(applyWorker)return;
-    if(loadBlocked||saveFailed||(saveTimer&&!save())){
-      toast(pwaText('本地记录尚未安全保存。请先导出备份或恢复记录，再更新。','Local records are not safely saved. Export a backup or recover them before updating.'));
-      return;
-    }
-    drafts.forEach(function(field){if(!field.isConnected)drafts.delete(field);});
-    if(drafts.size&&!confirm(pwaText('还有未提交的输入。更新会清除这些输入，仍要继续吗？','There are unsubmitted inputs. Reloading will discard them. Continue?')))return;
-    if(refreshReady){location.reload();return;}
-    var waiting=registration&&registration.waiting;
-    if(!waiting){pwaRefreshNotice();return;}
-    applyWorker=waiting;applyRevision=editRevision;
-    try{waiting.postMessage({type:'RUSHFIT_APPLY_UPDATE'});}
-    catch(e){applyWorker=null;pwaRefreshNotice();return;}
-    applyTimer=setTimeout(function(){
-      applyWorker=null;pwaRefreshNotice();
-      toast(pwaText('还未完成切换，可稍后重试','Update is taking longer. You can try again.'));
-    },12000);
-    pwaRefreshNotice();
-  });
-  laterButton.addEventListener('click',function(){dismissed=true;pwaRefreshNotice();});
   window.addEventListener('online',function(){pwaRefreshNotice();pwaCheckUpdate(false);});
   window.addEventListener('offline',pwaRefreshNotice);
   document.addEventListener('visibilitychange',function(){
