@@ -185,3 +185,20 @@ test('the four trend tabs share one row on a phone', async () => {
   await show(page, 'trends');
   assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('.section-tabs button')].map(b => b.getBoundingClientRect().top)).size), 1);
 });
+
+test('the score card shows the last seven scores instead of an explanation', async () => {
+  const page = await app.open({ time: '2026-12-23T21:00:00+08:00', isMobile: true, hasTouch: true });
+  await show(page, 'nutrition');
+  const eat = async grams => { await page.fill('#qfGram', String(grams)); await page.click('[data-action="quickAdd"]'); };
+  assert.equal(await page.locator('.score-week').count(), 0, 'nothing to compare yet');
+  await eat(300);
+  await page.evaluate(() => { const all = RushFit.state.dailySnapshots; all['2026-12-22'] = JSON.parse(JSON.stringify(all['2026-12-23'])); });
+  await page.click('[data-action="nutMove"][data-n="-1"]');
+  await eat(200);
+  const past = await page.textContent('.score-num b');
+  await page.click('[data-action="nutMove"][data-n="1"]');
+  const today = await page.textContent('.score-num b');
+  assert.deepEqual(await page.locator('.score-week b').allTextContents(), ['', '', '', '', '', past, today]);
+  assert.equal(await page.locator('.score-note').count(), 0);
+  assert.deepEqual(page.crashes, []);
+});
