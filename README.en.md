@@ -6,7 +6,7 @@ A **single-file, local-only** training and nutrition tool. Open it and it works 
 
 > It started from a specific annoyance: lifting apps and diet apps are two separate things. You schedule leg day on one, and the other still suggests a low-carb rest day. RushFit lets **one goal drive both training and eating** — switch to "Bulk" and weekly sets per muscle, RIR, rest intervals, cardio, calories and carb timing all move together.
 
-> Current version **v1.1.6** (2026-12-23) · see [Changelog (中文)](CHANGELOG.md)
+> Current version **v1.1.7** (2026-12-23) · see [Changelog (中文)](CHANGELOG.md)
 
 Choose a muscle group, exercise or time range in Trends. The list closes after selection. Cancel keeps the previous choice. Body Model uses the muscle map silhouette and shows separate measurements for the trunk and each limb.
 
@@ -44,7 +44,7 @@ Choose a muscle group, exercise or time range in Trends. The list closes after s
 | **Muscle heat map** | Trends → Muscles: a body diagram coloured per muscle group (this week / last 7 / 14 / 30 days), with a ranking and breakdown |
 | **Training trends** | Trends → Training trends: exercise history and charts, body-weight trend, weekly capacity and set charts |
 | **Recovery** | Trends → Recovery: sleep, fatigue, soreness, readiness and duration × RPE per session, 7 / 14 / 30 / 90-day trends and insights; disable the whole module under Settings → Installed plugins → Recovery |
-| **Exercise library** | Schedule → Exercises: 61 movements with muscle-group filters and search; each has still demo photos (start / end frames), a technical lead, a four-step breakdown with common-mistake notes, variations and alternatives, in both languages |
+| **Exercise library** | Schedule → Exercises: 93 movements with muscle-group filters and search; each has still demo photos (start / end frames), a technical lead, a four-step breakdown with common-mistake notes, variations and alternatives, in both languages |
 | **Method library** | 19 goal + split + prescription bundles, sorted by your current goal and marked ★; apply the whole thing or just the split |
 | **Templates** | Quick edit (top right of the week) saves the current week — or this week + next — as a template, auto-named. In Templates → My templates tap Apply and pick 4 / 8 / 12 weeks; a 1-week template repeats, a 2-week one alternates |
 | **Plugins** | Settings → Installed plugins: six built-in toggles (muscle tags **on by default**; Daily portions **off by default**) plus Recovery (on by default), and a tiny API to write your own |

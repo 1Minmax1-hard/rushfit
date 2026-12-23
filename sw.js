@@ -1,5 +1,5 @@
 /* RushFit offline shell. Change BUILD and the HTML marker together. */
-const BUILD = 59;
+const BUILD = 60;
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = 'rushfit-shell:' + SCOPE + ':';
 const CACHE = CACHE_PREFIX + BUILD;
@@ -13,9 +13,9 @@ const ASSETS = new Map([
     .map(name => ['icons/' + name, ['image/png']])
 ].map(([path, types]) => [new URL(path, SCOPE).href, types]));
 
-async function fetchBounded(resource, options, consume) {
+async function fetchBounded(resource, options, consume, limit = 8000) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const timer = setTimeout(() => controller.abort(), limit);
   try {
     const response = await fetch(resource, { ...options, signal: controller.signal });
     return consume ? await consume(response) : response;
@@ -41,7 +41,7 @@ self.addEventListener('install', event => {
         throw new Error('RushFit shell missing or build does not match');
       }
       await cache.put(PAGE, response);
-    });
+    }, 120000);   // The page is about 3 MB: 8 s was too short on slow connections, so the update never installed.
     // The single HTML file is required. Optional icons and manifest can be recovered later.
     await Promise.allSettled([...ASSETS].map(([url, types]) =>
       fetchBounded(url, { cache: 'no-store' }, async response => {
