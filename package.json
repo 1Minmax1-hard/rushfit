@@ -1,0 +1,13 @@
+{
+  "name": "rushfit",
+  "version": "1.1.5",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "RushFit regression tests. The app itself is index.html and needs no build.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

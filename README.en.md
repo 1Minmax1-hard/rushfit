@@ -6,7 +6,7 @@ A **single-file, local-only** training and nutrition tool. Open it and it works 
 
 > It started from a specific annoyance: lifting apps and diet apps are two separate things. You schedule leg day on one, and the other still suggests a low-carb rest day. RushFit lets **one goal drive both training and eating** — switch to "Bulk" and weekly sets per muscle, RIR, rest intervals, cardio, calories and carb timing all move together.
 
-> Current version **v1.1.4** (2026-12-21) · see [Changelog (中文)](CHANGELOG.md)
+> Current version **v1.1.5** (2026-12-23) · see [Changelog (中文)](CHANGELOG.md)
 
 Choose a muscle group, exercise or time range in Trends. The list closes after selection. Cancel keeps the previous choice. Body Model uses the muscle map silhouette and shows separate measurements for the trunk and each limb.
 
@@ -26,7 +26,7 @@ Choose a muscle group, exercise or time range in Trends. The list closes after s
 |---|---|
 | **Today** | The default tab: today's workout card (progress ring, start / continue / review), four nutrition metrics, water, last 7 days activity and a recovery summary |
 | **Workout mode** | Start from Today's "Start workout / Continue workout" or the "Workout mode" button on today's panel in the week view: the session clock runs at the top and keeps counting while you switch to Nutrition, Trends and other pages — come back to Training to carry on; current set highlighted, auto-advance after each set, automatic rest countdown, prev / next exercise; optional feedback at the end |
-| **Guided tour** | First open (or when the tour itself is updated) walks you through six steps: pick a goal, pick a training method, import body data, read today's intake and score, use the "what's left" balancer, then set up your week. Everything but the target is dimmed; skippable, and replayable from Settings → About · Backup · Disclaimer → Replay the tour |
+| **Guided tour** | First open (or when the tour itself is updated) asks for a language, then takes five steps: pick a goal, pick a training method, check your body data, log food, and start from Today. Choosing a goal or method moves on by itself. Everything but the target is dimmed; skippable (or press Esc), and replayable from Settings → About · Backup · Disclaimer → Replay the tour |
 | **Goal** | The first card on Templates: cut / tone / bulk / maintain / energy / performance. One tap recalculates calories, protein and carbs, with the method library right below |
 | **Schedule** | Week and month views, training days highlighted. Pick the session for any day (full-body A/B, upper/lower, push/pull/legs, or blank) and swap it later |
 | **Logging** | Tick sets off, add or remove sets freely, weight and reps carry over from last time. Swipe left to swap or delete, long-press to reorder |
@@ -36,7 +36,7 @@ Choose a muscle group, exercise or time range in Trends. The list closes after s
 | **Body model** | Weight, body fat, muscle mass and segmental data drive a figure plus FFMI / TDEE. Sex is selectable and the body-fat target is editable; activity is split into “daily activity (excl. training)” and “sessions per week” so a desk job can still train five times; works with incomplete data |
 | **Nutrition** | Eaten / target / gap, with different targets on training and rest days; daily TDEE split so the weekly total is conserved; sodium tracked against a 5 g salt (2000 mg) ceiling — the sodium naturally present in foods is added automatically, salt and sauces are manual |
 | **Editing what you ate** | Long-press a progress bar for 1 s — it thickens and buzzes — then drag left / right to set the value (sodium and calories move in steps of 5, everything else in 1). Prefer tapping? Use the little stepper beside the bar (up/down on desktop, two bigger left/right buttons in the first row on phones) — it always moves by 1. |
-| **Nutrition score** | A 0–100 score from protein, calories, carbs, fat, fibre and sodium — undereating and overeating both lose points. The ring gives the total, with a one-line nudge that changes by score band (stable within a day); sodium is left out of the weighting until logged |
+| **Nutrition score** | A 0–100 score weighted by how far you reach the protein, calorie, carb, fat and fibre references; going over a single one costs nothing. Total calories well above the reference cap the score: over 15% at most 89 (Good), over 30% at most 74 (Fair), over 50% at most 59 (Needs improvement) |
 | **What you ate** | Every quick-add is kept and listed in order, so you can see the day's meals and remove a single entry (it is subtracted from the total) |
 | **Balancer** | Pick the foods you actually have; a weighted least-squares solve returns grams. **Same input, same output, every time.** Tap the lock icon to pin a food; long-press a food to reorder the list or drag it to the top of the page to remove it |
 | **Custom food** | Lives right under Quick log — enter macros per 100 g. **Add it once and it works everywhere**: quick log, balancing and the daily quota |
@@ -158,7 +158,7 @@ repo root/
 **Writing a plugin** — append an object to the end of `<script>`; slots are `week` / `workout` / `nutrition`:
 
 ```js
-registerPlugin({
+RushFit.registerPlugin({
   id: 'sodium',
   name: 'Sodium tracker',
   slot: 'nutrition',
