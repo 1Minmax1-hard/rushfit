@@ -26,7 +26,7 @@
 <title>RushFit · 训练与营养</title>
 <meta name="description" content="单文件、纯本地的训练与营养工具：周计划、肌群训练计划、渐进超负荷、配平与缺口换算。数据只存在本地。">
 <meta name="theme-color" content="#0d6e63">
-<meta name="rushfit-build" content="60">
+<meta name="rushfit-build" content="61">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -1649,8 +1649,8 @@ button,summary,.plug,.day-card,.cal-cell{touch-action:manipulation}
   #quickLog{grid-template-columns:1fr 1fr}
   #quickLog .field:first-child{grid-column:1/-1}
 }
-.view #cardLeft .score-num b{font-size:var(--t5)}
-.left-macros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+#cardLeft{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.left-macros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:6px}
 .left-macros b{display:block;font-size:var(--t4);color:var(--ink);white-space:nowrap}
 .left-macros span{font-size:var(--t2);color:var(--ink-2)}
 .quick-foods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
@@ -4917,25 +4917,22 @@ function scoreRingHtml(score){
   '</svg>';
 }
 
-/* 评分卡右边：到这一天为止的 7 天评分。没记录的日子和还没打分的今天只留底线；前 6 天都没有就不显示。 */
-function scoreWeekHtml(dk,scored){
+/* 评分卡右边：到这一天为止的 7 天评分。没记录的日子只留底线。 */
+function scoreWeekHtml(dk){
   var days=[0,1,2,3,4,5,6].map(function(i){
-    var date=addDays(parse(dk),i-6),key=iso(date),sc=i<6||scored?nutScore(key):null;
+    var date=addDays(parse(dk),i-6),key=iso(date),sc=nutScore(key);
     return {name:uiText('日一二三四五六'[date.getDay()],'SMTWTFS'[date.getDay()]),score:sc&&!sc.coverage?sc.score:null};
   });
-  if(!days.slice(0,6).some(function(x){return x.score!==null;}))return '';
   return '<div class="score-week" role="img" aria-label="'+uiText('近 7 天评分：','Scores, last 7 days: ')+days.map(function(x){return x.name+' '+(x.score===null?'—':x.score);}).join(uiText('，',', '))+'">'+days.map(function(x){
     return '<span translate="no"><b class="num">'+(x.score===null?'':x.score)+'</b><i style="height:'+(x.score===null?2:Math.max(2,Math.round(x.score*0.3)))+'px"></i>'+x.name+'</span>';
   }).join('')+'</div>';
 }
 function scoreCardHtml(dk,t){
-  var sc=nutScore(dk,t),en=S.lang==='en',score=sc?sc.score:0;
-  var title=sc?(en?'Reference attainment · ':'参考达成度 · ')+sc.lv:(en?'No applicable score yet':'暂无适用评分');
-  var cheer=sc?(score>=90?(en?'Great job recording. Keep eating enough.':'记录很棒，保持充足饮食。'):(en?'Keep logging at your own pace.':'按自己的节奏继续记录。')):(en?'Log actual food when convenient.':'按实际饮食记录即可。');
+  var sc=nutScore(dk,t),en=S.lang==='en',score=sc?sc.score:0,cheer='';
+  var title=!sc?uiText('暂无评分','No score yet'):t&&dayStillOpen(dk,t)?uiText('到目前为止的评分','Score so far'):uiText('参考达成度 · ','Reference attainment · ')+sc.lv;
   if(sc&&sc.coverage){title=uiText('记录覆盖率 · ','Log coverage · ')+sc.lv;cheer=uiText('按有正值的营养项目统计，零值不计。仅反映记录覆盖，不能评价饮食健康。','Counts positive entries only. This does not rate dietary health.');}
   else if(sc&&sc.over)cheer=uiText('今天的热量明显高于参考值。偶尔一天没关系，按平时的量继续就好。','Today’s energy is well above the reference. One day is fine; carry on with your usual portions.');
-  else if(!sc)cheer=uiText('加入食物或调整摄入量后自动更新。','Add food or edit intake to update.');
-  return '<div class="card"><div class="card-bd"><div class="score-card"><div class="score-ring">'+scoreRingHtml(score)+'<div class="score-num"><b>'+(sc?score:'—')+'</b><span>/ 100</span></div></div><div class="score-side"><div class="score-lv">'+title+'</div><div class="score-cheer">'+cheer+'</div>'+(sc&&sc.coverage?'<div class="score-note">'+uiText('蛋白质、热量、碳水、脂肪、膳食纤维各占 20%。','Protein, energy, carbohydrates, fat and fiber each count for 20%.')+'</div>':scoreWeekHtml(dk,!!sc))+'</div></div></div></div>';
+  return '<div class="card"><div class="card-bd"><div class="score-card"><div class="score-ring">'+scoreRingHtml(score)+'<div class="score-num"><b>'+(sc?score:'—')+'</b><span>/ 100</span></div></div><div class="score-side"><div class="score-lv">'+title+'</div>'+(cheer?'<div class="score-cheer">'+cheer+'</div>':'')+(sc&&sc.coverage?'<div class="score-note">'+uiText('蛋白质、热量、碳水、脂肪、膳食纤维各占 20%。','Protein, energy, carbohydrates, fat and fiber each count for 20%.')+'</div>':scoreWeekHtml(dk))+'</div></div>'+(t?leftRowHtml(nutOf(dk),t):'')+'</div></div>';
 }
 
 /* 流水编辑入口在记录列表内，已确认的食材快照不依赖现行数据库。 */
@@ -5170,20 +5167,19 @@ function logCardHtml(dk){
     (S.ui.addFood ? addFoodHtml() : '') +
     mealsLogHtml(dk) + '<div class="slot" data-slot="nutrition"></div></div></div>';
 }
-/* 白天还没吃完，先告诉人还差多少；晚上 8 点后，或热量到了参考值的九成，才打分。 */
-function dayStillOpen(dk, n, t){
-  return dk === todayKey() && new Date().getHours() < 20 && t.kcal > 0 && nutKcal(n) < t.kcal * 0.9;
+/* 今天还没过完、也没吃够：评分照常显示，但先不下「待改善」这类结论 */
+function dayStillOpen(dk, t){
+  return dk === todayKey() && new Date().getHours() < 20 && t.kcal > 0 && nutKcal(nutOf(dk)) < t.kcal * 0.9;
 }
-function remainingCardHtml(n, t){
-  var eaten = nutKcal(n);
+/* 评分卡下半：今天还差多少，全天都在 */
+function leftRowHtml(n, t){
   function left(name, had, ref){
     var gap = Math.round(ref - had);
-    return '<div><b class="num">' + (gap > 0 ? gap + ' g' : uiText('已够', 'Done')) + '</b><span>' + name + '</span></div>';
+    return '<div><b class="num">' + (gap > 0 ? gap : uiText('已够', 'Done')) + '</b><span>' + name + '</span></div>';
   }
-  return '<div class="card" id="cardLeft"><div class="card-bd"><div class="score-card"><div class="score-ring">' + scoreRingHtml(Math.round(eaten / t.kcal * 100)) +
-    '<div class="score-num"><b>' + Math.max(0, Math.round(t.kcal - eaten)) + '</b><span>kcal</span></div></div>' +
-    '<div class="score-side"><div class="score-lv">' + uiText('今天还差', 'Left for today') + '</div><div class="left-macros">' +
-      left(uiText('蛋白质', 'Protein'), n.p, t.p) + left(uiText('碳水', 'Carbs'), n.c, t.c) + left(uiText('脂肪', 'Fat'), n.f, t.fat) + '</div></div></div></div></div>';
+  return '<div id="cardLeft"><div class="score-lv">' + uiText('今天还差', 'Left for today') + '</div><div class="left-macros">' +
+    left(uiText('热量 kcal', 'Energy kcal'), nutKcal(n), t.kcal) + left(uiText('蛋白质 g', 'Protein g'), n.p, t.p) +
+    left(uiText('碳水 g', 'Carbs g'), n.c, t.c) + left(uiText('脂肪 g', 'Fat g'), n.f, t.fat) + '</div></div>';
 }
 
 function historyNutrition(dk, safety){
@@ -5215,8 +5211,8 @@ function viewNutrition(){
   html += '<div class="week-toolbar">' + dayBar(dk, '<span class="chip ' + (t.tr?'train':'rest') + '">' + cmLabel + '</span>') + '</div>';
 
   html += '<div class="nut-grid"><div class="nut-col">';
-  /* 左：还差多少（晚上换成评分）、今天吃到哪了，再往下记食物 */
-  html += dayStillOpen(dk, n, t) ? remainingCardHtml(n, t) : scoreCardHtml(dk);
+  /* 左：评分和还差多少、今天吃到哪了，再往下记食物 */
+  html += scoreCardHtml(dk, t);
   html += '<div class="card" id="cardIntake" data-day="'+dk+'"><div class="card-hd"><h3>今日摄入</h3></div><div class="card-bd">';
   html += intakeTableHtml(n,t);
   html += '<p class="src" style="margin-top:10px">1 g 盐 ≈ 400 mg 钠 · 1 汤匙生抽 ≈ 1000 mg</p>';
