@@ -36,11 +36,11 @@ test('everyday phone controls are at least 48 px tall', async () => {
     const box = node.getBoundingClientRect();
     return box.height < 48 || box.width < 44;
   }), selectors);
-  assert.deepEqual(await tooSmall(['.nav-item', '.today-hero .btn']), []);
+  assert.deepEqual(await tooSmall(['.nav-item', '.today-hero .btn', '#wInput', '[data-action="logWeight"]']), []);
   await show(page, 'week');
-  assert.deepEqual(await tooSmall(['.set .tick', '.set input.w', '.addset', '.rmset', '.more', '[data-action="sessionStart"]', '[data-action="addEx"]']), []);
+  assert.deepEqual(await tooSmall(['.set .tick', '.set input.w', '.addset', '.rmset', '.more', '[data-action="sessionStart"]', '[data-action="pickEx"]', '.ex-namewrap']), []);
   await show(page, 'nutrition');
-  assert.deepEqual(await tooSmall(['.m-step-h button', '.food-chip', '[data-action="quickAdd"]', '[data-action="nutMove"]']), []);
+  assert.deepEqual(await tooSmall(['.m-step-h button', '.m-in', '.food-chip', '[data-action="quickAdd"]', '#qfSel', '[data-action="nutMove"]']), []);
   await show(page, 'today');
   await page.click('[data-action="sessionStart"]');
   assert.deepEqual(await tooSmall(['.session-step .btn', '.session-step input', '.session-sets .btn', '.session-main']), []);

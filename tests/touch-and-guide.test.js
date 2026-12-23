@@ -11,11 +11,12 @@ after(() => app.stop());
 const atFullSize = () => { RushFit.state.fs = 1; RushFit.state.fsTouched = true; };
 const VIEWS = ['today', 'week', 'templates', 'book', 'nutrition', 'body', 'trends', 'heat', 'wellness', 'plugins'];
 
+/* 例外：「今日摄入」的上下箭头按用户要求保持叠放，把宽度留给进度条 */
 for (const width of [1280, 560]) test(`every button is at least 48 px tall at ${width} px`, async () => {
   const page = await app.open({ viewport: { width, height: 800 }, edit: atFullSize });
   for (const view of VIEWS) {
     await show(page, view);
-    const small = await page.evaluate(() => [...document.querySelectorAll('button:not(.switch),select,summary')]
+    const small = await page.evaluate(() => [...document.querySelectorAll('button:not(.switch):not(.step-v button),select,summary')]
       .filter(node => node.getClientRects().length && node.getBoundingClientRect().height < 47.9)
       .map(node => `${node.className}|${node.dataset.action || node.id}`));
     assert.deepEqual(small, [], view);
@@ -79,6 +80,7 @@ test('tapping shows a ripple inside the control and cleans up after itself', asy
 test('a plugin can be switched by tapping anywhere on its row', async () => {
   const page = await app.open();
   await show(page, 'plugins');
+  await page.click('[data-action="plugsToggle"]');
   const before = (await state(page)).plugs.water;
   await page.locator('.plug:has([data-id="water"]) h4').click();
   assert.equal((await state(page)).plugs.water, !before);
@@ -123,6 +125,20 @@ test('the first-run guide moves on when each choice is made and ends on Today', 
   await page.reload();
   assert.equal(await page.locator('#gdTitle').count(), 0, 'not shown again');
   assert.deepEqual(page.crashes, []);
+});
+
+test('an updated guide opens only for people without records', async () => {
+  const opens = async edit => {
+    const page = await app.open({ time: '2026-12-23T10:00:00+08:00', edit });
+    await page.clock.runFor(1000);
+    const shown = await page.locator('#gdTitle').count();
+    assert.deepEqual(page.crashes, []);
+    return shown;
+  };
+  /* 只排了课、没勾过任何一组：仍算新用户 */
+  assert.equal(await opens(() => { RushFit.state.ui.guide = { v: 1, done: true }; RushFit.state.logs['2026-12-20'] = { items: [{ name: '杠铃卧推', sets: [{ w: 40, r: 8, done: false }] }] }; }), 1);
+  assert.equal(await opens(() => { RushFit.state.ui.guide = { v: 1, done: true }; RushFit.state.logs['2026-12-20'] = { items: [{ name: '杠铃卧推', sets: [{ w: 40, r: 8, done: true }] }] }; }), 0);
+  assert.equal(await opens(() => { delete RushFit.state.ui.guide; RushFit.state.weights['2026-12-20'] = 71; }), 0);
 });
 
 test('the guide can be skipped with Escape and returns to where it was opened', async () => {

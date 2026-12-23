@@ -41,8 +41,8 @@ test('a day opened in advance follows the latest workout, but keeps edited sets'
 test('an added exercise gets as many sets as its plan', async () => {
   const page = await app.open({ time: '2026-12-21T10:00:00+08:00', arg: bench, edit: day => { RushFit.state.plans['2026-12-21'] = { 0: day }; } });
   await show(page, 'week');
-  await page.selectOption('#addExSel', { label: '哑铃卧推' });
-  await page.click('[data-action="addEx"]');
+  await page.click('[data-action="pickEx"]');
+  await page.click('[data-action="addEx"]:has-text("哑铃卧推") >> nth=0');
   const saved = await state(page);
   assert.equal(saved.plans['2026-12-21'][0].exercises[1].sets, 3);
   assert.equal(saved.logs['2026-12-21'].items[1].sets.length, 3);
