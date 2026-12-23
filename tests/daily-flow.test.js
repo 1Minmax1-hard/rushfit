@@ -30,25 +30,25 @@ test('what is left and intake come first on every day, and Log food on Today goe
   const add = await page.locator('[data-action="quickAdd"]').boundingBox();
   assert.ok(add.y > 60 && add.y + add.height < 760, String(add.y));
   const top = () => page.evaluate(() => [...document.querySelectorAll('#view .card')].slice(0, 2).map(card => card.id || (card.querySelector('.score-card') ? 'score' : '')));
-  assert.deepEqual(await top(), ['cardLeft', 'cardIntake']);
+  assert.deepEqual(await top(), ['score', 'cardIntake']);
   await page.click('[data-action="nutMove"][data-n="-1"]');
   assert.deepEqual(await top(), ['score', 'cardIntake']);
   assert.deepEqual(page.crashes, []);
 });
 
-test('the bars stay put when what is left turns into the score', async () => {
+test('the bars stay put as the score grows', async () => {
   const page = await app.open({ ...at('12'), viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
   await show(page, 'nutrition');
   const eat = share => page.evaluate(x => {
     const s = RushFit.state, t = RushFit.targets(s.ui.nutDate);
     s.nutritionLedger[s.ui.nutDate] = [{ id: 'x', kind: 'manual', name: '', ts: 1, p: t.p * x, f: t.fat * x, c: t.c * x, sugar: 0, fiber: 0, sodium: 0, kcal: t.kcal * x }];
     RushFit.render();
-    return [document.querySelector('#cardIntake').getBoundingClientRect().top, !!document.querySelector('#cardLeft')];
+    return [document.querySelector('#cardIntake').getBoundingClientRect().top, document.querySelector('#cardLeft').textContent];
   }, share);
   await eat(0.4);
   await page.evaluate(() => window.scrollTo(0, 400));
   const [top] = await eat(0.5), [later, left] = await eat(1.6);
-  assert.equal(left, false);
+  assert.match(left, /已够/);
   assert.ok(Math.abs(later - top) < 1, `${top} to ${later}`);
   assert.deepEqual(page.crashes, []);
 });
@@ -70,7 +70,7 @@ test('every intake bar can be dragged directly', async () => {
   assert.ok(Math.abs(value - max / 2) <= max * 0.05, `${value} of ${max}`);
 });
 
-test('daytime shows what is left, the score waits for the evening', async () => {
+test('the score, the last seven days and what is left show all day', async () => {
   const lunch = () => page.evaluate(share => {
     const s = RushFit.state, t = RushFit.targets(s.ui.nutDate);
     s.nutritionLedger[s.ui.nutDate] = [{ id: 'x', kind: 'manual', name: '', ts: 1, p: t.p * share, f: t.fat * share, c: t.c * share, sugar: 0, fiber: 0, sodium: 0, kcal: t.kcal * share }];
@@ -80,12 +80,14 @@ test('daytime shows what is left, the score waits for the evening', async () => 
   let page = await app.open(at('12'));
   await show(page, 'nutrition');
   const left = await lunch();
-  assert.equal(Number(await page.textContent('#cardLeft .score-num b')), left);
+  assert.equal(Number(await page.locator('#cardLeft b').first().textContent()), left);
+  assert.ok(Number(await page.textContent('.score-num b')) > 0);
+  assert.equal(await page.locator('.score-week span').count(), 7);
   assert.doesNotMatch(await page.textContent('#view'), /待改善/);
   page = await app.open(at('20'));
   await show(page, 'nutrition');
   await lunch();
-  assert.equal(await page.locator('#cardLeft').count(), 0);
+  assert.equal(await page.locator('#cardLeft').count(), 1);
   assert.match(await page.textContent('.score-lv'), /待改善/);
 });
 
@@ -190,7 +192,7 @@ test('the score card shows the last seven scores instead of an explanation', asy
   const page = await app.open({ time: '2026-12-23T21:00:00+08:00', isMobile: true, hasTouch: true });
   await show(page, 'nutrition');
   const eat = async grams => { await page.fill('#qfGram', String(grams)); await page.click('[data-action="quickAdd"]'); };
-  assert.equal(await page.locator('.score-week').count(), 0, 'nothing to compare yet');
+  assert.deepEqual(await page.locator('.score-week b').allTextContents(), Array(7).fill(''), 'days without records stay empty');
   await eat(300);
   await page.evaluate(() => { const all = RushFit.state.dailySnapshots; all['2026-12-22'] = JSON.parse(JSON.stringify(all['2026-12-23'])); });
   await page.click('[data-action="nutMove"][data-n="-1"]');
