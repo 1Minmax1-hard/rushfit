@@ -204,3 +204,74 @@ test('the score card shows the last seven scores instead of an explanation', asy
   assert.equal(await page.locator('.score-note').count(), 0);
   assert.deepEqual(page.crashes, []);
 });
+
+test('opening the plan from Today puts the day card right below the title bar', async () => {
+  for (const viewport of [{ width: 390, height: 760 }, { width: 1500, height: 820 }]) {
+    const page = await app.open({ time: '2026-12-25T10:00:00+08:00', viewport });
+    await page.evaluate(() => {
+      const s = RushFit.state;
+      s.plans['2026-12-21'] = { 4: { type: 'rest', title: '休息', exercises: [] } };
+      s.ui.view = 'today';
+      RushFit.save();
+      RushFit.render();
+    });
+    await page.click('[data-action="todayOpen"][data-dest="week"]');
+    const gap = () => page.evaluate(() => document.querySelector('.day-panel').getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom);
+    assert.ok(Math.abs(await gap() - 12) < 1.5, `${viewport.width}: ${await gap()}`);
+    await page.evaluate(() => RushFit.render());
+    assert.ok(Math.abs(await gap() - 12) < 1.5, 'stays there after an update');
+    await show(page, 'today');
+    assert.equal(await page.evaluate(() => document.getElementById('view').style.minHeight), '');
+    assert.deepEqual(page.crashes, []);
+  }
+});
+
+test('the date row keeps one height when the week, month or day changes', async () => {
+  for (const width of [320, 375, 390, 768, 940, 1500]) {
+    const page = await app.open({ time: '2026-12-25T10:00:00+08:00', viewport: { width, height: 760 } });
+    await show(page, 'week');
+    const heights = await page.evaluate(() => {
+      const ui = RushFit.state.ui;
+      const height = change => {
+        Object.assign(ui, change);
+        RushFit.render();
+        const label = document.querySelector('.wk-label').getBoundingClientRect(), box = document.querySelector('.date-now').getBoundingClientRect();
+        return label.left >= box.left && label.right <= box.right ? document.querySelector('.week-toolbar').offsetHeight : 'cut off';
+      };
+      return [
+        [0, 1, -1, -2, -12].map(n => height({ weekOffset: n })),
+        [0, 1, -1].map(n => height({ calMode: 'month', monthOffset: n })),
+        ['2026-12-25', '2026-12-24'].map(day => height({ view: 'nutrition', nutDate: day }))
+      ];
+    });
+    for (const row of heights) assert.equal(new Set(row).size, 1, `${width}: ${row}`);
+    assert.ok(!heights.flat().includes('cut off'), `${width}`);
+    assert.deepEqual(page.crashes, []);
+  }
+});
+
+test('all seven nutrients fit on one phone screen, the main four on a small one', async () => {
+  for (const [width, height, count] of [[390, 844, 7], [430, 932, 7], [375, 667, 4], [320, 640, 4]]) {
+    const page = await app.open({ ...at('12'), viewport: { width, height }, isMobile: true, hasTouch: true });
+    await show(page, 'nutrition');
+    const seen = await page.evaluate(() => {
+      const top = document.querySelector('.topbar').offsetHeight;
+      window.scrollBy(0, document.querySelector('#cardIntake').getBoundingClientRect().top - top - 12);
+      const bottom = Math.min(...[...document.querySelectorAll('.nav-item')].map(item => item.getBoundingClientRect().top));
+      const rows = [...document.querySelectorAll('.intake-table tbody tr')].filter(row => row.querySelector('.bar').getBoundingClientRect().bottom <= bottom);
+      const cut = rows.filter(row => {
+        const left = row.querySelector('.m-step-h button').getBoundingClientRect().left;
+        return [...row.querySelectorAll('.m-name,.m-eat .muted,.m-gap')].some(cell => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return range.getBoundingClientRect().right > left;
+        });
+      });
+      return { names: rows.map(row => row.querySelector('input').dataset.nut), cut: cut.length };
+    });
+    assert.ok(seen.names.length >= count, `${width}x${height}: ${seen.names}`);
+    assert.deepEqual(seen.names.slice(0, 4), ['kcal', 'p', 'c', 'f']);
+    assert.equal(seen.cut, 0, `${width}: text under the buttons`);
+    assert.deepEqual(page.crashes, []);
+  }
+});

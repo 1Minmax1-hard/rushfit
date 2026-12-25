@@ -206,3 +206,27 @@ test('quick edit is closed after reopening the app or closing it', async () => {
   assert.equal(await saveButton.count(), 0);
   assert.deepEqual(page.crashes, []);
 });
+
+test('logging cardio on a phone moves the card to the top, clear of the keyboard', async () => {
+  for (const view of ['today', 'week']) {
+    const page = await app.open({ time: '2026-12-25T10:00:00+08:00', viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true });
+    await show(page, view);
+    await page.click('[data-action="cardioToggle"]');
+    const place = () => page.evaluate(() => {
+      const box = document.querySelector('.cardio-box'), card = () => box.closest('section.card') || box;
+      return [card().getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom, document.querySelector('#cdMin')?.getBoundingClientRect().bottom];
+    });
+    const [gap, minutes] = await place();
+    assert.ok(Math.abs(gap - 12) < 1.5, `${view}: ${gap}`);
+    assert.ok(minutes < 380, 'the minutes field is in the upper half');
+    await page.fill('#cdMin', '25');
+    await page.click('[data-action="addCardio"]');
+    assert.ok(Math.abs((await place())[0] - 12) < 1.5, 'nothing jumps after saving');
+    await page.click('[data-action="cardioToggle"]');
+    await page.click('[data-action="cardioToggle"]');
+    assert.ok(Math.abs((await place())[0] - 12) < 1.5, 'nothing jumps after closing');
+    await show(page, 'nutrition');
+    assert.equal(await page.evaluate(() => document.getElementById('view').style.minHeight), '');
+    assert.deepEqual(page.crashes, []);
+  }
+});

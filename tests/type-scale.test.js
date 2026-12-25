@@ -18,6 +18,18 @@ test('styles use the shared sizes instead of pixels', () => {
   assert.deepEqual(radii, []);
 });
 
+/* 间距只用 --s1 … --s5，行距只用 --lh1、--lh2；1px、2px 的微调和 1 倍行高的图标除外。 */
+test('styles use the shared spacing and line heights', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const css = html.slice(html.indexOf('id="appcss"'), html.indexOf('</style>'));
+  const inline = (html.match(/style="[^"\n]{1,400}"/g) || []).join(';');
+  const rules = (css + inline).match(/(?<![\w-])(?:margin(?:-top|-bottom)?|gap|line-height):[^;}"']+/g);
+  const odd = rules.filter(rule => rule.startsWith('line-height')
+    ? /:(?:1\.\d|[2-9])/.test(rule) && !/px/.test(rule)
+    : !/clamp|:-|100px/.test(rule) && /(?<![\d.])(?:[3-9]|\d\d+)(?:\.\d+)?px/.test(rule));
+  assert.deepEqual(odd, []);
+});
+
 for (const scale of [1, 1.1, 1.3]) test(`every screen shows only the six sizes and three corners at ${Math.round(scale * 100)}%`, async () => {
   const page = await app.open({ time: '2026-12-21T10:00:00+08:00', isMobile: true, hasTouch: true, arg: scale, edit: fs => {
     RushFit.state.fs = fs;

@@ -29,7 +29,7 @@ test('usual foods are added with one tap, most often eaten first, with the last 
   await show(page, 'nutrition');
   const buttons = page.locator('.quick-foods .btn');
   assert.deepEqual(await buttons.locator('.num').allTextContents(), ['+ 250 g', '+ 100 g']);
-  await buttons.nth(1).scrollIntoViewIfNeeded();
+  await buttons.nth(1).evaluate(button => button.scrollIntoView({ block: 'center' }));   /* 避开底部导航 */
   const names = await buttons.allTextContents(), top = (await buttons.nth(1).boundingBox()).y;
   await buttons.nth(1).click();
   await buttons.nth(1).click();
@@ -222,4 +222,165 @@ test('weight is logged on Today', async () => {
   assert.equal(await page.inputValue('#wInput'), '74.1');
   assert.equal(await page.locator('[data-action="logWeight"]').textContent(), '更新');
   assert.deepEqual(page.crashes, []);
+});
+
+test('trend ranges unfold over the content and fold after a choice or a tap elsewhere', async () => {
+  const page = await app.open({ time: '2026-12-25T10:00:00+08:00', isMobile: true, hasTouch: true });
+  await page.evaluate(() => {
+    const s = RushFit.state;
+    for (let i = 0; i < 14; i++) {
+      const day = new Date(Date.UTC(2026, 11, 24 - i * 3)).toISOString().slice(0, 10);
+      s.weights[day] = 75 + i / 10;
+      s.logs[day] = { items: [{ name: '杠铃卧推', measure: 'external', sets: [{ w: 60, r: 8, done: true }] }] };
+    }
+    RushFit.save();
+  });
+  const tap = async (id, text) => {
+    const head = page.locator(`[data-range="${id}"] .range-head`);
+    const options = page.locator(`[data-range="${id}"] .range-options`);
+    assert.equal(await options.isVisible(), false);
+    const height = () => head.evaluate(node => node.closest('.card').offsetHeight);
+    const closed = await height();
+    await head.click();
+    assert.equal(await height(), closed, `${id}: the card must not grow`);
+    await page.locator('#viewTitle').click();
+    assert.equal(await options.isVisible(), false);
+    await head.click();
+    assert.equal(await head.getAttribute('aria-expanded'), 'true');
+    assert.equal(await page.locator('dialog[open]').count(), 0);
+    const [last, nav] = await page.evaluate(range => [
+      document.querySelector(`[data-range="${range}"] .range-options`).getBoundingClientRect().bottom,
+      document.querySelector('.nav-item').getBoundingClientRect().top], id);
+    assert.ok(last <= nav, `${id}: options end at ${last}, navigation starts at ${nav}`);
+    await options.locator('button', { hasText: text }).click();
+    assert.equal(await options.isVisible(), false);
+    assert.equal(await head.textContent(), text);
+    await head.click();
+    assert.equal(await page.locator(`[data-range="${id}"] [aria-pressed="true"]`).textContent(), text);
+    await head.click();
+  };
+  await show(page, 'trends');
+  const texts = () => page.locator('.weight-history').textContent();
+  const before = await texts();
+  await tap('weightRange', '全部');
+  assert.notEqual(await texts(), before);
+  await tap('exerciseTrendRange', '最近 20 次');
+  const sub = page.locator('[data-range="trendMuscle1"] .range-head');
+  assert.equal(await sub.isDisabled(), true);
+  /* 动作很多：列表自己滚动，分组标题点了没有反应 */
+  const exercises = page.locator('[data-range="exerciseTrendSelect"]');
+  await exercises.locator('.range-head').click();
+  await exercises.locator('strong').first().click();
+  assert.equal(await exercises.locator('.range-options').isVisible(), true);
+  await exercises.locator('.range-head').click();
+  await tap('trendMuscle0', '胸部');
+  assert.equal(await sub.isDisabled(), false);
+  await tap('trendMuscle1', '上胸');
+  await tap('exerciseTrendSelect', '上斜哑铃卧推');
+  await tap('exerciseTrendSelect', '肌群容量趋势');
+  await tap('muscleRange', '最近 12 周');
+  await show(page, 'heat');
+  await tap('heatRange', '近 30 天');
+  assert.match(await page.textContent('.heat-card'), /2026\/11\/2/);
+  assert.deepEqual(page.crashes, []);
+});
+
+test('a trend chart shows the tapped or dragged point in a bubble', async () => {
+  const page = await app.open({ time: '2026-12-25T10:00:00+08:00', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await page.evaluate(() => {
+    for (let i = 0; i < 30; i++) {
+      const day = new Date(Date.UTC(2026, 11, 25 - i)).toISOString().slice(0, 10);
+      RushFit.state.weights[day] = 74 + i / 10;
+    }
+    RushFit.save();
+  });
+  await show(page, 'trends');
+  await page.locator('[data-range="weightRange"] .range-head').click();
+  await page.locator('[data-range="weightRange"] .range-options button', { hasText: '最近 20 次' }).click();
+  const plot = page.locator('.weight-history .exercise-plot');
+  const tip = () => page.locator('.weight-history .pick-tip').innerText();
+  assert.equal(await page.locator('.chart-pick').count(), 0);   /* 没点之前不显示 */
+  await plot.evaluate(node => node.scrollIntoView({ block: 'center' }));
+  const box = await plot.boundingBox();
+  await page.touchscreen.tap(box.x + 2, box.y + 60);
+  assert.match(await tip(), /^75\.90 kg\n12\/06 周日$/);
+  await page.touchscreen.tap(box.x + box.width - 2, box.y + 60);
+  assert.match(await tip(), /^74\.00 kg\n12\/25 周五 · 比上次 −0\.10$/);
+  await page.touchscreen.tap(195, 30);
+  assert.equal(await page.locator('.chart-pick').count(), 0);
+  /* 气泡不超出图，页面不出现横向滚动 */
+  for (const at of [0, .3, .5, .7, 1]) {
+    await page.touchscreen.tap(box.x + 1 + at * (box.width - 2), box.y + 60);
+    const bubble = await page.locator('.weight-history .pick-tip').boundingBox();
+    assert.ok(bubble.x >= box.x - 1 && bubble.x + bubble.width <= box.x + box.width + 1, `bubble at ${at}`);
+    assert.ok(bubble.y >= box.y - 4 && bubble.y + bubble.height <= box.y + box.height + 4, `bubble height at ${at}`);
+  }
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  await page.mouse.move(box.x + 2, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * .5, box.y + 70, { steps: 5 });
+  const middle = await tip();
+  await page.mouse.up();
+  assert.match(middle, /12\/1[56]/);
+  await plot.focus();
+  await page.keyboard.press('ArrowRight');
+  assert.notEqual(await tip(), middle);
+  /* 记录很多时只画线，但前后都没有记录的单独一天仍然画点 */
+  assert.ok(await page.evaluate(() => {
+    const s = RushFit.state;
+    s.wellness['2026-10-20'] = { sleep: 420, spots: [] };
+    s.ui.view = 'wellness'; RushFit.render();
+    const range = document.querySelector('#wellRange');
+    range.selectedIndex = 3;   /* 近 90 天 */
+    range.dispatchEvent(new Event('change', { bubbles: true }));
+    return document.querySelectorAll('.exercise-plot .trend-point').length;
+  }));
+  /* 跨年的日期在最窄的手机上也不超出 */
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(() => { RushFit.state.weights['2025-12-20'] = 80; RushFit.state.ui.view = 'trends'; RushFit.render(); });
+  await page.locator('[data-range="weightRange"] .range-head').click();
+  await page.locator('[data-range="weightRange"] .range-options button', { hasText: '全部' }).click();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  assert.deepEqual(page.crashes, []);
+});
+
+test('the four-week charts show a bubble and holding a chart does not open editing', async () => {
+  for (const width of [320, 390, 800, 1000, 1280]) {
+    const page = await app.open({ time: '2026-12-25T10:00:00+08:00', viewport: { width, height: 844 }, isMobile: width < 600, hasTouch: true });
+    await page.evaluate(() => {
+      for (let i = 0; i < 28; i += 3) {
+        const day = new Date(Date.UTC(2026, 11, 25 - i)).toISOString().slice(0, 10);
+        RushFit.state.logs[day] = { items: [{ name: '杠铃卧推', measure: 'external', sets: [{ w: 160 + i, r: 50, done: true }] }] };
+      }
+      RushFit.save();
+    });
+    await show(page, 'trends');
+    const plots = page.locator('#weeklyCharts .exercise-plot');
+    assert.equal(await plots.count(), 3);
+    assert.equal(await page.locator('.chart-pick').count(), 0);
+    for (const index of [0, 1, 2]) {
+      const plot = plots.nth(index);
+      await plot.evaluate(node => node.scrollIntoView({ block: 'center' }));
+      const box = await plot.boundingBox();
+      for (const at of [.1, .4, .6, .9]) {
+        await page.touchscreen.tap(box.x + at * box.width, box.y + 60);
+        const [inside, cut] = await plot.evaluate(node => {
+          const tip = node.querySelector('.pick-tip'), a = tip.getBoundingClientRect(), b = node.getBoundingClientRect();
+          return [a.left >= b.left - 1 && a.right <= b.right + 1, [...tip.children].some(line => line.scrollWidth > line.clientWidth + 1)];
+        });
+        assert.ok(inside && !cut, `${width} chart ${index} at ${at}`);
+      }
+      assert.match(await plot.locator('.pick-tip').innerText(), /本周/);
+      assert.equal(await page.locator('.chart-pick').count(), 1);   /* 点另一张图时，前一张的收起 */
+    }
+    const box = await plots.nth(2).boundingBox();
+    await page.mouse.move(box.x + box.width * .1, box.y + 60);
+    await page.mouse.down();
+    await page.waitForTimeout(600);
+    await page.mouse.up();
+    assert.equal(await page.locator('[data-action="chartEdit"]').getAttribute('aria-expanded'), 'false');
+    assert.match(await plots.nth(2).locator('.pick-tip').innerText(), /11\/30 当周/);
+    assert.deepEqual(page.crashes, []);
+    await page.close();
+  }
 });
