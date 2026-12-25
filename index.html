@@ -138,7 +138,6 @@ p{margin:0}
 }
 .tb-left{display:flex;align-items:baseline;gap:var(--s3);min-width:0}
 .tb-title{font-size:var(--t3)}
-.tb-sub{font-size:var(--t1);color:var(--ink-3)}
 
 .goal-seg{display:flex;gap:2px;background:var(--control-surface);padding:3px;border-radius:var(--r2);flex-wrap:wrap}
 .goal-seg button{
@@ -948,7 +947,6 @@ body.ex-dragging{overscroll-behavior:contain;cursor:grabbing}
   .view .set input.w{width:3.5em}
   .tb-tools{grid-area:lang}
   .tb-left{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:1px}
-  .tb-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block}
   .view{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
   .fs-btn,.lang-btn{padding:5px 8px}
 }
@@ -1800,7 +1798,7 @@ section.card>.cardio-box{margin:0;padding:0;border:0;background:none}
 .book-filter select.input,.well .wr select.input{width:auto;max-width:100%;padding-right:36px}
 .well .wr>div:has(>select){flex:none}
 /* 灰底、浅绿底、橙底上的小字用深一档的灰，浅色下 ink-3 在这些底色上不够清楚 */
-.tb-sub,.sec-title,.chip.rest,.day-badge.rest,.sug-tag,.warn-line .src,.swap-item:hover .swap-m{color:var(--ink-2)}
+.sec-title,.chip.rest,.day-badge.rest,.sug-tag,.warn-line .src,.swap-item:hover .swap-m{color:var(--ink-2)}
 .ex.done,.set.on{--ink-3:var(--ink-2)}
 </style>
 </head>
@@ -1850,7 +1848,6 @@ section.card>.cardio-box{margin:0;padding:0;border:0;background:none}
     <header class="topbar">
       <div class="tb-left">
         <h1 class="tb-title" id="viewTitle">周计划</h1>
-        <span class="tb-sub" id="viewSub"></span>
       </div>
       <div class="tb-right"></div>
     </header>
@@ -8276,19 +8273,6 @@ function viewToday(){
   return out+'</section><section class="card" style="min-width:0">'+cardioBlock(dk)+'</section></div>';
 }
 
-var VIEW_META = {
-  wellness:{title:'恢复分析',sub:''},
-  book: {title:'动作百科',sub:''},
-  heat: {title:'肌群热力图',sub:''},
-  trends: {title:'趋势',sub:''},
-  today:     { title:'今日', sub:'' },
-  week:      { title:'周计划', sub:'' },
-  nutrition: { title:'营养',   sub:'' },
-  body:      { title:'身体模型', sub:'' },
-  templates: { title:'模板',   sub:'按目标排序' },
-  plugins:   { title:'设置', sub:'' },
-};
-
 var returnControl=null;
 function controlKey(node){
   if(!node || !node.dataset || !node.dataset.action)return '';
@@ -8411,7 +8395,6 @@ function renderNow(){
   trDom(el('view'));
   el('view').querySelectorAll('.well .bars').forEach(function(sc){sc.scrollLeft=sc.scrollWidth;});
   el('viewTitle').textContent = ({today:uiText('今日','Today'),week:uiText('训练','Training'),nutrition:uiText('营养','Nutrition'),trends:uiText('趋势','Trends'),plugins:uiText('设置','Settings')})[root];
-  el('viewSub').textContent = trTxt(VIEW_META[v].sub);
 
   Array.prototype.forEach.call(document.querySelectorAll('.nav-item'), function (b) {
     var active=b.getAttribute('data-view')===root;
