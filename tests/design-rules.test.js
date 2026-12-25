@@ -94,3 +94,24 @@ test('dates read the same on Today as on the date row, and workout arrows match 
   await page.locator('.today-hero .btn').first().click();
   assert.equal(await page.locator('.session-picker .btn svg').count(), 2);
 });
+
+test('the keyboard focus frame looks the same everywhere', async () => {
+  assert.equal(css.match(/:focus(?!-visible)/g), null);
+  const page = await app.open({ time });
+  await page.addStyleTag({ content: '*{transition:none!important}' });
+  for (const view of ['today', 'week', 'nutrition', 'trends', 'plugins']) {
+    await show(page, view);
+    await page.keyboard.press('Tab');
+    const frames = await page.evaluate(() => {
+      const found = new Set();
+      for (const e of document.querySelectorAll('button, a[href], select, input, textarea, summary, [tabindex="0"]')) {
+        if (!e.getClientRects().length || e.disabled || getComputedStyle(e).visibility === 'hidden') continue;
+        e.focus({ preventScroll: true });
+        const own = getComputedStyle(e);
+        if (e.matches(':focus-visible')) found.add(`${own.outlineStyle} ${own.outlineWidth} ${own.outlineColor} ${own.boxShadow}`.replace(own.boxShadow, own.boxShadow.includes('0px 0px 0px 3px') ? 'glow' : ''));
+      }
+      return [...found].map(frame => frame.trim());
+    });
+    assert.deepEqual(frames, ['solid 2px rgb(11, 117, 101)'], view);
+  }
+});
