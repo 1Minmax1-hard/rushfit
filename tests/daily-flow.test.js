@@ -275,3 +275,19 @@ test('all seven nutrients fit on one phone screen, the main four on a small one'
     assert.deepEqual(page.crashes, []);
   }
 });
+
+test('the tab row stays put when switching tabs', async () => {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 860 }]) {
+    const page = await app.open({ viewport });
+    for (const view of ['week', 'trends']) {
+      await show(page, view);
+      const tops = new Set();
+      for (let i = 0; i < await page.locator('.section-tabs button').count(); i++) {
+        await page.locator('.section-tabs button').nth(i).click();
+        tops.add((await page.locator('.section-tabs').boundingBox()).y);
+      }
+      assert.equal(tops.size, 1, `${view} at ${viewport.width}`);
+    }
+    await page.context().close();
+  }
+});
