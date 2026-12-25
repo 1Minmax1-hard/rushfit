@@ -1,5 +1,5 @@
 /* RushFit offline shell. Change BUILD and the HTML marker together. */
-const BUILD = 62;
+const BUILD = 63;
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = 'rushfit-shell:' + SCOPE + ':';
 const CACHE = CACHE_PREFIX + BUILD;
