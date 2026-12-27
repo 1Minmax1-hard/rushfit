@@ -36,9 +36,13 @@ self.addEventListener('install', event => {
     await fetchBounded(PAGE, { cache: 'no-store' }, async response => {
       const type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
       // Some static hosts redirect index.html to the directory URL.
-      if (response.status !== 200 || (response.url !== PAGE && response.url !== SCOPE) ||
-          type !== 'text/html' || !(await response.clone().text()).includes(MARKER)) {
-        throw new Error('RushFit shell missing or build does not match');
+      if (response.status !== 200 || (response.url !== PAGE && response.url !== SCOPE) || type !== 'text/html') {
+        throw new Error('RushFit shell missing');
+      }
+      // A same-build update replaces the existing offline copy. Reject incomplete downloads first.
+      const html = await response.clone().text();
+      if (!html.includes(MARKER) || !html.trimEnd().endsWith('</html>')) {
+        throw new Error('RushFit shell incomplete or build does not match');
       }
       await cache.put(PAGE, response);
     }, 120000);   // The page is about 3 MB: 8 s was too short on slow connections, so the update never installed.

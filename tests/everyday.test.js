@@ -108,6 +108,30 @@ test('holding a quick food sets its grams, and later entries keep them', async (
   assert.deepEqual(page.crashes, []);
 });
 
+test('serving totals track grams and editing per 100 g keeps existing entries by default', async () => {
+  const page = await app.open({ ...PHONE, edit: () => { RushFit.state.ui.qfFood = 'chicken_raw'; } });
+  await show(page, 'nutrition');
+  await page.fill('#qfGram', '150');
+  await page.click('[data-action="quickAdd"]');
+  const original = (await state(page)).nutritionLedger[TODAY][0];
+  assert.equal(original.kcal, 180);
+  await page.click('[data-action="mealDetail"]');
+  assert.equal(await page.locator('#fpTotals > div').count(), 7);
+  assert.match(await page.textContent('#fpTotals'), /67\.5 mg/);
+  await page.fill('#ledgerEditGram', '200');
+  assert.match(await page.textContent('#fpTotals'), /240 kcal/);
+  await page.click('#foodDialog [data-fp="params"]');
+  assert.equal(await page.inputValue('#fpP'), '22.5');
+  assert.equal(await page.isChecked('#fpApply'), false);
+  await page.fill('#fpP', '25');
+  await page.click('#foodDialog [data-fp="save"]');
+  await page.click('#foodDialog [data-fp="back"]');
+  const saved = await state(page);
+  assert.equal(saved.foodEdits.chicken_raw.p, 25);
+  assert.deepEqual(saved.nutritionLedger[TODAY][0], original);
+  assert.deepEqual(page.crashes, []);
+});
+
 test('one entry holds 500 g at most, wherever it is typed', async () => {
   const page = await app.open(PHONE);
   await show(page, 'nutrition');
@@ -119,7 +143,8 @@ test('one entry holds 500 g at most, wherever it is typed', async () => {
   assert.equal((await entries(page)).length, 1);
   await page.click('[data-action="ledgerEdit"]');
   await page.fill('#ledgerEditGram', '600');
-  await page.click('[data-action="ledgerSave"]');
+  assert.equal(await page.isDisabled('#foodDialog [data-fp="grams"]'), true);
+  await page.click('#foodDialog [data-fp="back"]');
   assert.equal((await entries(page))[0][1], 500);
   /* 旧版本记过更多的，快速记录最多只加 500 */
   await page.evaluate(() => { Object.values(RushFit.state.nutritionLedger).flat().forEach(e => { e.g = 700; }); RushFit.save(); RushFit.render(); });
@@ -243,7 +268,7 @@ test('trend ranges unfold over the content and fold after a choice or a tap else
     const closed = await height();
     await head.click();
     assert.equal(await height(), closed, `${id}: the card must not grow`);
-    await page.locator('#viewTitle').click();
+    await page.mouse.click(5, 6);  // Tap the outer margin, also available without a title row.
     assert.equal(await options.isVisible(), false);
     await head.click();
     assert.equal(await head.getAttribute('aria-expanded'), 'true');

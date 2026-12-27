@@ -41,15 +41,18 @@ test('editing foods keeps custom and built-in names', async () => {
   });
   await show(page, 'nutrition');
   assert.equal(await page.textContent('.food-chip[data-gid="c1"]'), '食堂红烧牛肉饭');
+  await page.click('#cardLog [data-action="foodParams"]');
   for (const id of ['c1', 'rice']) {
-    await page.evaluate(food => { Object.assign(RushFit.state.ui, { addFood: true, editFoodId: food }); RushFit.render(); }, id);
-    await page.fill('#nfP', '12');
-    await page.click('[data-action="saveFood"]');
+    await page.click('#foodDialog [data-fp="params"][data-fid="' + id + '"]');
+    await page.fill('#fpP', '12');
+    await page.click('#foodDialog [data-fp="save"]');
   }
+  await page.click('#foodDialog [data-fp="back"]');
   const saved = await state(page);
   assert.equal(saved.customFoods[0].name, '食堂红烧牛肉饭');
   assert.equal(saved.customFoods[0].p, 12);
   assert.equal(saved.foodEdits.rice.name, '米饭');
+  assert.equal(saved.foodEdits.rice.p, 12);
 });
 
 test('names already damaged by older versions are repaired', async () => {

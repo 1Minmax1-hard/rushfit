@@ -40,7 +40,8 @@ Choose a muscle group, exercise or time range in Trends. The list closes after s
 | **What you ate** | Every quick-add is kept, newest first. The latest two are shown; expand to see the whole day. You can remove a single entry (it is subtracted from the total) |
 | **Balancer** | Pick the foods you actually have; a weighted least-squares solve returns grams. **Same input, same output, every time.** Tap the lock icon to pin a food; long-press a food to reorder the list or drag it to the top of the page to remove it |
 | **Custom food** | Lives right under Quick log — enter macros per 100 g. **Add it once and it works everywhere**: quick log, balancing and the daily quota |
-| **Edit a food** | Long-press any chip under the balancing foods to enter edit mode, tap one to select it, then press **Edit** in the corner and change the numbers — saving overwrites that entry (built-ins included, and beef · lean vs beef · fatty are edited separately). Tap anywhere blank to finish |
+| **Edit a food** | Tap the calories or **Edit** on a food entry to see all seven values for that portion. Tap **Edit values per 100 g** to change the food for new entries and planning. Check **Also update this entry** to recalculate just this entry too. You can also open **Edit values** from the quick log or planner |
+| **Phone navigation** | The date and tabs stay available without a separate title row. Swipe up to hide the bottom bar and slightly down to bring it back |
 | **Muscle heat map** | Trends → Muscles: a body diagram coloured per muscle group (this week / last 7 / 14 / 30 days), with a ranking and breakdown |
 | **Training trends** | Trends → Training trends: exercise history and charts, body-weight trend, weekly capacity and set charts |
 | **Recovery** | Trends → Recovery: sleep, fatigue, soreness, readiness and duration × RPE per session, 7 / 14 / 30 / 90-day trends and insights; disable the whole module under Settings → Installed plugins → Recovery |

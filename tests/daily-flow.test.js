@@ -205,7 +205,25 @@ test('the score card shows the last seven scores instead of an explanation', asy
   assert.deepEqual(page.crashes, []);
 });
 
-test('opening the plan from Today puts the day card right below the title bar', async () => {
+test('on phones dates and tabs replace the title row and a reverse scroll restores navigation', async () => {
+  const page = await app.open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const titleHeight = () => page.locator('.topbar').evaluate(el => el.offsetHeight);
+  await show(page, 'week');
+  assert.equal(await titleHeight(), 0);
+  assert.ok(await page.locator('.section-tabs').isVisible());
+  await show(page, 'nutrition');
+  assert.equal(await titleHeight(), 0);
+  assert.ok((await page.locator('.week-toolbar').boundingBox()).y < 30);
+  await page.evaluate(() => window.scrollTo(0, 240));
+  await page.waitForFunction(() => document.querySelector('.side').getBoundingClientRect().top >= innerHeight);
+  await page.evaluate(() => window.scrollBy(0, -60));
+  await page.waitForFunction(() => document.querySelector('.side').getBoundingClientRect().bottom <= innerHeight + 1);
+  await page.setViewportSize({ width: 1280, height: 920 });
+  assert.ok(await titleHeight() > 0);
+  assert.deepEqual(page.crashes, []);
+});
+
+test('opening the plan from Today keeps the day card below the visible header', async () => {
   for (const viewport of [{ width: 390, height: 760 }, { width: 1500, height: 820 }]) {
     const page = await app.open({ time: '2026-12-25T10:00:00+08:00', viewport });
     await page.evaluate(() => {
