@@ -41,7 +41,9 @@ self.addEventListener('install', event => {
       }
       // A same-build update replaces the existing offline copy. Reject incomplete downloads first.
       const html = await response.clone().text();
-      if (!html.includes(MARKER) || !html.trimEnd().endsWith('</html>')) {
+      // During a same-build rollout, an edge may briefly serve the previous page.
+      const staleShell = BUILD === 63 && !html.includes('data-action="aiReport"');
+      if (staleShell || !html.includes(MARKER) || !html.trimEnd().endsWith('</html>')) {
         throw new Error('RushFit shell incomplete or build does not match');
       }
       await cache.put(PAGE, response);
