@@ -1,5 +1,5 @@
 /* RushFit offline shell. Change BUILD and the HTML marker together. */
-const BUILD = 63;
+const BUILD = 64;
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = 'rushfit-shell:' + SCOPE + ':';
 const CACHE = CACHE_PREFIX + BUILD;
@@ -42,7 +42,7 @@ self.addEventListener('install', event => {
       // A same-build update replaces the existing offline copy. Reject incomplete downloads first.
       const html = await response.clone().text();
       // During a same-build rollout, an edge may briefly serve the previous page.
-      const staleShell = BUILD === 63 && !html.includes('data-action="aiReport"');
+      const staleShell = !html.includes('data-action="aiReport"') || !html.includes('function clearActiveRipple(');
       if (staleShell || !html.includes(MARKER) || !html.trimEnd().endsWith('</html>')) {
         throw new Error('RushFit shell incomplete or build does not match');
       }
