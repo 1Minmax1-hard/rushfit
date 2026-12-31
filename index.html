@@ -3212,9 +3212,41 @@ function activityLabel(status){
 function deferDates(today){
   return Array.from({length:15},(_,i)=>iso(addDays(parse(today),i)));
 }
+function hasProtectedDraft(d){
+  var log=S.logs[d];
+  return !!log&&(log.imported||log.items?.some(it=>it.manual||it.auto!==true||!it.sets||it.sets.some(set=>set.done)));
+}
+function dropPrefill(d){
+  if(S.logs[d]?.items?.length&&!hasProtectedDraft(d))S.logs[d]={...S.logs[d],items:[]};
+}
+function moveSource(d){
+  var p=dayPlan(d);
+  return p.type==='train'?p:p.pendingPlan||p.movedPlan||p;
+}
+function makeRest(d){
+  var before=[S.plans,S.logs,S.activityDays,S.dailySnapshots];
+  S.plans=cloneState(S.plans); S.logs={...S.logs}; S.activityDays={...S.activityDays};
+  S.dailySnapshots=cloneState(S.dailySnapshots||{});
+  var from=dayPlan(d).deferredFrom,rest={type:'rest'};
+  if(from&&S.activityDays[from]?.to===d&&d>=todayKey()&&!loggedReal(d)&&!S.cardio?.[d]?.length&&S.ui?.wClock?.date!==d){
+    var src=dayPlan(from),pending=src.movedPlan||src;
+    if(pending.type==='train'){
+      var released={type:'rest',pendingPlan:pending};
+      (S.plans[weekKeyOf(from)]||={})[dayIdxOf(from)]=released;
+      syncHistoricalPlan(from,released);
+      delete S.activityDays[from];
+    }
+  }
+  S.plans[weekKeyOf(d)][dayIdxOf(d)]=rest;
+  syncHistoricalPlan(d,rest);
+  if(S.ui?.wClock?.date!==d)dropPrefill(d);
+  if(save())return true;
+  [S.plans,S.logs,S.activityDays,S.dailySnapshots]=before;
+  return false;
+}
 function freeForDeferral(d,to,today){
   return validDay(to)&&to>d&&to>=today&&to<=iso(addDays(parse(today),14))&&
-    dayPlan(to).type==='rest'&&!S.logs[to]?.items?.length&&!S.cardio?.[to]?.length&&!S.activityDays[to]&&S.ui?.wClock?.date!==to;
+    dayPlan(to).type==='rest'&&!hasProtectedDraft(to)&&!dayPlan(to).pendingPlan&&!S.cardio?.[to]?.length&&!S.activityDays[to]&&S.ui?.wClock?.date!==to;
 }
 function setActivity(d,status,reason='',to){
   if(!validDay(d)||d>todayKey()||!['clear','unlogged','intentional_rest','no_activity','deferred'].includes(status))return false;
@@ -3222,28 +3254,40 @@ function setActivity(d,status,reason='',to){
   if(status!=='clear'&&(current.evidence.length||current.status==='in_progress'))return false;
   if(old?.to){
     var w=weekKeyOf(old.to),i=dayIdxOf(old.to),prior=plans[w]?.[i];
+    if(prior?.movedPlan?.deferredFrom===d||prior?.pendingPlan?.deferredFrom===d)return false;
     if(prior?.deferredFrom===d){
       var original=cloneState(prior);delete original.deferredFrom;delete original.previousRest;
       if(JSON.stringify(original)!==old.planCopy||S.cardio?.[old.to]?.length)return false;
-      if(S.logs[old.to]?.items?.length||old.to<todayKey()||S.activityDays[old.to])return false;
+      if(hasProtectedDraft(old.to)||S.ui?.wClock?.date===old.to||old.to<todayKey()||S.activityDays[old.to])return false;
       S.plans=cloneState(plans);
       if(prior.previousRest)S.plans[w][i]=prior.previousRest;
       else delete S.plans[w][i];
     }
   }
   if(status==='deferred'){
-    if(dayPlan(d).type!=='train'||!freeForDeferral(d,to,todayKey())){
+    if(moveSource(d).type!=='train'||!freeForDeferral(d,to,todayKey())){
       S.plans=plans;return false;
     }
     S.plans=cloneState(S.plans);
     var wk=weekKeyOf(to),idx=dayIdxOf(to),week=S.plans[wk]||(S.plans[wk]={});
-    var copy=cloneState(dayPlan(d));delete copy.previousRest;delete copy.deferredFrom;
+    var source=cloneState(moveSource(d)),copy=cloneState(source);delete copy.previousRest;delete copy.deferredFrom;
     week[idx]={...copy,deferredFrom:d,previousRest:week[idx]||null};
+  }
+  var logs=S.logs,snaps=S.dailySnapshots,srcPlan=dayPlan(d);
+  S.logs={...logs};
+  if(prior?.deferredFrom===d)dropPrefill(old.to);
+  if(status==='deferred'||srcPlan.movedPlan){
+    S.plans=cloneState(S.plans);
+    S.dailySnapshots=cloneState(snaps||{});
+    var next=status==='deferred'?{type:'rest',movedPlan:source}:srcPlan.movedPlan;
+    (S.plans[weekKeyOf(d)]||={})[dayIdxOf(d)]=next;
+    syncHistoricalPlan(d,next);
+    if(status==='deferred'){dropPrefill(to);dropPrefill(d);}
   }
   if(status==='clear')delete S.activityDays[d];
   else S.activityDays[d]={status,reason,updatedAt:Date.now(),...(status==='deferred'?{to,planCopy:JSON.stringify(copy)}:{})};
   if(save())return true;
-  S.plans=plans;
+  S.plans=plans;S.logs=logs;S.dailySnapshots=snaps;
   if(old)S.activityDays[d]=old;else delete S.activityDays[d];
   return false;
 }
@@ -8786,7 +8830,7 @@ function showActivityMenu(d){
     (!busy?choice('unlogged',activityLabel('unlogged'))+
       '<select class="input" aria-label="'+u('休息原因','Rest reason')+'">'+reasons.map(r=>'<option value="'+r[0]+'" '+(reason===r[0]?'selected':'')+'>'+u(r[1],r[2])+'</option>').join('')+'</select>'+
       choice('intentional_rest',activityLabel('intentional_rest'))+choice('no_activity',activityLabel('no_activity'))+
-      (dayPlan(d).type==='train'?dateChoices():''):'')+
+      (moveSource(d).type==='train'?dateChoices():''):'')+
     choice('other',u('记录其他运动','Log another activity'))+
     (old?choice('clear',u('撤销状态标记','Clear manual status')):'')+'<div role="alert"></div>';
   box.addEventListener('click',function(e){
@@ -9911,8 +9955,7 @@ document.addEventListener('click', function (e) {
     if (!S.plans[wk]) S.plans[wk] = {};
     var cur = dayPlan(dk);
     if (cur.type === 'train'){
-      S.plans[wk][di] = { type:'rest' }; syncHistoricalPlan(dk,S.plans[wk][di]);
-      save(); render(); return;
+      makeRest(dk); render(); return;
     }
     S.ui.pickSession = { date: dk };
     render(); return;
