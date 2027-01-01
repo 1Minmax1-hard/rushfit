@@ -1,12 +1,12 @@
-**English** · [中文](README.md) · [Changelog (中文)](CHANGELOG.md)
+**English** · [中文](README.md) · [Changelog](CHANGELOG.en.md)
 
 # RushFit · Training & Nutrition
 
-A **single-file, local-only** training and nutrition tool. Open it and it works — no account, no server, nothing uploaded.
+A **local-first** training and nutrition tool. The public app runs without an account or uploading personal records; optionally deploy your own private cloud for sync and ChatGPT.
 
 > It started from a specific annoyance: lifting apps and diet apps are two separate things. You schedule leg day on one, and the other still suggests a low-carb rest day. RushFit lets **one goal drive both training and eating** — switch to "Bulk" and weekly sets per muscle, RIR, rest intervals, cardio, calories and carb timing all move together.
 
-> Current version **v1.1.7** (2026-12-23) · see [Changelog (中文)](CHANGELOG.md)
+> Current version **v1.1.8 · Build 65** (2027-01-01) · see [Changelog](CHANGELOG.en.md)
 
 Choose a muscle group, exercise or time range in Trends. The list closes after selection. Cancel keeps the previous choice. Body Model uses the muscle map silhouette and shows separate measurements for the trunk and each limb.
 
@@ -41,7 +41,7 @@ Choose a muscle group, exercise or time range in Trends. The list closes after s
 | **Balancer** | Pick the foods you actually have; a weighted least-squares solve returns grams. **Same input, same output, every time.** Tap the lock icon to pin a food; long-press a food to reorder the list or drag it to the top of the page to remove it |
 | **Custom food** | Lives right under Quick log — enter macros per 100 g. **Add it once and it works everywhere**: quick log, balancing and the daily quota |
 | **Edit a food** | Tap the calories or **Edit** on a food entry to see all seven values for that portion. Tap **Edit values per 100 g** to change the food for new entries and planning. Check **Also update this entry** to recalculate just this entry too. You can also open **Edit values** from the quick log or planner |
-| **Export for AI** | Open **Settings → Export for AI** or **Trends → Training trends → Export for AI**. Pick 7, 14 or 30 days, or a custom range of up to 90 days. Choose training, nutrition, recovery and weight. Workout notes and the next seven days of plans are optional. Preview, copy, save a TXT file or use the system share sheet. Reports are generated locally with no automatic upload. In a recovery check-in, log optional sleep and wake times against the wake date, separately from sleep duration |
+| **Export for AI** | Open **Settings → Export for AI** or **Trends → Training trends → Export for AI**. Pick 7, 14 or 30 days, or a custom range of up to 90 days. Choose training, nutrition, recovery and weight. Workout notes and the next seven days of plans are optional. Preview, copy, save TXT / AI-specific JSON or use the system share sheet. Reports are generated locally with no automatic upload. In a recovery check-in, log optional sleep and wake times against the wake date, separately from sleep duration |
 | **Phone navigation** | The date and tabs stay available without a separate title row. Swipe up to hide the bottom bar and slightly down to bring it back |
 | **Muscle heat map** | Trends → Muscles: a body diagram coloured per muscle group (this week / last 7 / 14 / 30 days), with a ranking and breakdown |
 | **Training trends** | Trends → Training trends: exercise history and charts, body-weight trend, weekly capacity and set charts |
@@ -55,6 +55,22 @@ Choose a muscle group, exercise or time range in Trends. The list closes after s
 | **Font size & theme** | Settings → Display switches font size between 100 / 110 / 120 / 130% (default 110%, the whole layout scales together); appearance can be System / Light / Dark |
 | **Updates & offline** | While online the app checks for and downloads new versions quietly in the background — the new version is used on your next open or refresh, with no update prompt interrupting you; when offline a small "Offline" notice appears and the cached page keeps working with all data saved locally |
 | **Multi-tab sync** | Open RushFit in as many tabs or windows of the same browser as you like — no more "Saving paused". Save anywhere and every other page picks up the latest records instantly, each keeping its own view |
+
+## Local mode and optional personal cloud / ChatGPT
+
+| Mode | Public local mode (default) | Optional personal cloud |
+|---|---|---|
+| Access | [GitHub Pages](https://1minmax1-hard.github.io/rushfit/) or standalone HTML | Your own private Sites deployment, `/app/` |
+| Data | Current browser; no workout, food or body records uploaded | Your own account, site and database; sync after explicit import |
+| AI | Locally generated TXT / JSON for manual sharing | Your own ChatGPT connected to your own MCP tools for date queries and proposals |
+| Cost | RushFit itself is free | Sites, database, MCP and ChatGPT availability/quotas depend on your account; membership alone is not a guarantee |
+
+**To get started:** Read the [personal cloud deployment guide](cloud/README.en.md). Export a complete JSON backup first; deploy an independent private site and verify it with an empty database; preview and confirm import at `/import`; then sign in to the same site's `/app/`. Never upload real health records to GitHub. Existing GitHub Pages records are not automatically erased or synced across origins.
+
+- Sync & AI is collapsed by default. Local logging remains available; an already-loaded personal-cloud page can log offline and submit on reconnect. Same-field conflicts require a local/cloud choice.
+- `rushfit_knight` and `rushfit_coach` return compact dated summaries. Unconfirmed is not inactivity; a plan is not completion; deferral describes only a plan.
+- `rushfit_propose` creates proposals for water, weight or activity status only (valid for ten minutes). Review the before/after change in RushFit and confirm; re-query after a conflict or expiry. AI does not silently write records.
+- History, undo and same-database recovery points are available in the private site. Keep independent full backups. The template never connects to the maintainer's private database and does not offer a shared backend.
 
 ## Quick start
 
@@ -120,10 +136,31 @@ Switch the interface under **Settings → Language**; the choice is stored local
 - English covers the whole UI, terminology, exercise and food names, and every method's prescription and rationale; a few code-sample comments stay in Chinese
 - Translation is a maintained text layer (`var EN = {...}`, keyed by the Chinese source string) — adding a new string means adding one dictionary entry, not touching every call site
 
+## Version history
+
+Detailed notes: [English changelog](CHANGELOG.en.md) · [中文更新日志](CHANGELOG.md).
+
+| Version | Highlights |
+|---|---|
+| **v1.1.8 · Build 65** | Optional personal cloud, cross-device sync, offline pending changes and conflict choices, ChatGPT date queries and confirmed proposals, history/undo/recovery points, compact AI summaries, fixed Today menu. Public app remains local by default. |
+| **v1.1.7 · Build 64** | Selected food first in parameter editor, smoother scrolling, ripple cleanup, daily activity states, 14-day deferral with original day changed to rest and freed dates selectable again, AI JSON including water and plan/actual distinction, cache integrity. |
+| **v1.1.7 · Build 63** | 93 illustrated exercises, grouped library and multi-word search, add-to-today and undo, chart tooltips and selectors, score/intake layout, dark mode, focus/sizing/date consistency, two-decimal weight, template replacement preserving completed sets, dip muscle correction, slow-network updates. |
+| **v1.1.6 · Build 59** | Compact week/month schedule, frequent/pinned foods and portions, searchable pickers, Today weight entry, persistent storage, drag/reorder and undo, separate/collapsible nutrition cards, simpler muscle/cardio/plugin sections, auto-rest timer, larger controls, consistent type/radii, small-screen fixes. |
+| **v1.1.5 · Build 58** | English saved-name fixes, latest weight defaults, midnight-spanning sessions, malicious-backup protection, rest timer/volume fixes, English calendar, score caps, navigation and touch feedback, tour and confirmations, regression tests. |
+| **v1.1.4 · Build 57** | Trend selectors, cancel preserves selection, repeated-picker fix. |
+| **v1.1.3 · Build 56** | Trunk label moved near shoulder to avoid covering model. |
+| **v1.1.2 · Build 55** | Picker refocus fix; shared body/muscle-map silhouette and segmented muscle labels/colors. |
+| **v1.1.1 · Build 54** | Silent background updates, offline notice and manual check. |
+| **v1.1.0 · Build 53** | 61 offline exercise demos with bilingual instructions, multi-tab sync, continuous training clock, today/date behaviors, independent overall soreness. |
+| **v1.0.3 · Build 51** | Today/workout/trends/recovery/exercise library, muscle-set accounting, nutrition ledger, cardio counting controls, daily reference safety, dark mode, PWA cache, weekly templates. |
+| **v1.0.2** | Training-statistics and backup/import reliability, history snapshots, collapsed goals, nutrition reference and cardio safeguards. |
+| **v1.0.1** | Offline navigation and precache reliability, locked ingredient portion fix. |
+| **v1.0.0** | First release: training, nutrition, body model, 19 methods, templates, backups, bilingual UI and tour. |
+
 ## Data & privacy
 
-- Everything is written to the current browser's `localStorage`, key `rushfit.v1`
-- No network requests, no analytics SDK, no third-party scripts
+- In the default public app, personal records stay in the current browser's `localStorage`, key `rushfit.v1`; network access loads app assets and checks for updates, without an analytics SDK.
+- Optional personal-cloud sync requires your own deployment, sign-in and explicit import. Personal records are not uploaded to the maintainer.
 - The app ships with **example data** (175 cm / 75 kg / 18%, male, 17% body-fat target) — change it in "Body model"; everything recalculates. Switching to female defaults the target to 24%, and you can still override it
 - Changing browsers, clearing cache or uninstalling loses your data — use Export
 
@@ -141,7 +178,7 @@ This tool provides general training and nutrition information. It is **not medic
 
 ## Development
 
-The whole app is one HTML file: styles in `<style>`, logic in `<script>`. No build step, no dependencies.
+The local app remains one HTML file: styles in `<style>`, logic in `<script>`, no build step. The optional cloud source is in `cloud/`; use Node.js 24 to test/build it.
 
 ```
 repo root/
@@ -150,7 +187,9 @@ repo root/
 ├── sw.js                   # service worker (offline cache)
 ├── icons/                  # app icons
 ├── screenshots/            # README images
-├── CHANGELOG.md            # release history (中文)
+├── CHANGELOG.md            # complete Chinese release history
+├── CHANGELOG.en.md         # English release history
+├── cloud/                  # optional personal cloud source and deployment guide
 ├── .github/FUNDING.yml     # sponsor links
 ├── LICENSE                 # full AGPL-3.0 text
 ├── README.md               # Chinese readme
@@ -196,4 +235,4 @@ No money is fine. These help more:
 
 - §13 binds licensees, not the original author, so the author owes nothing here; the links exist so downstream forks inherit the offer.
 - If you fork and host this as a website, **keep and update** those two links so they point to the source of the version you actually run. Linking back to upstream alone does not satisfy §13.
-- The app is purely local with no network interaction, so using it privately does not trigger §13. Hosting it for others does.
+- Both local and optional cloud modes follow the repository license; if providing a modified network service, retain access to the corresponding source as required by AGPL-3.0.

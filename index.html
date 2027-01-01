@@ -26,7 +26,7 @@
 <title>RushFit · 训练与营养</title>
 <meta name="description" content="单文件、纯本地的训练与营养工具：周计划、肌群训练计划、渐进超负荷、配平与缺口换算。数据只存在本地。">
 <meta name="theme-color" content="#0d6e63">
-<meta name="rushfit-build" content="64">
+<meta name="rushfit-build" content="65">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -1590,7 +1590,7 @@ summary{display:flex;align-items:center}
 @media(max-width:480px){.water .cups{grid-template-columns:repeat(4,1fr)}}
 /* 点击涟漪：跟随原控件的边界与圆角，避免跨页面或视口偏移。 */
 .today-hero>div:first-child{flex:1;min-width:0}
-.activity-more{float:right;margin:-10px -6px 0 0;background:none;color:inherit;font-size:24px;min-width:44px;min-height:44px;border:0;border-radius:50%}
+.today-hero{position:relative}.today-hero>div:first-child>small{display:block;padding-right:36px}.today-hero>.today-ring,.today-hero>svg{margin-top:36px}.today-hero .activity-more{position:absolute;top:6px;right:8px;z-index:2;margin:0;background:none;color:inherit;font-size:24px;min-width:44px;min-height:44px;border:0;border-radius:50%}
 .activity-sheet{margin:auto;width:min(410px,95vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;color:var(--ink);background:var(--panel);border:none;border-radius:var(--r3);padding:16px}
 .activity-sheet::backdrop{background:#06191470}
 .activity-sheet[open],.activity-sheet details[open]{display:flex;flex-direction:column;gap:10px}
@@ -2443,7 +2443,7 @@ const REPO_URL = 'https://github.com/1Minmax1-hard/rushfit';
 
 /* ---------- 版本号 ---------- */
 /* 只用于「关于」页显示；改版本号时记得同步 sw.js 的 CACHE 名 */
-const APP_VERSION = '1.1.7';
+const APP_VERSION = '1.1.8';
 
 /* ---------- 默认状态种子 ---------- */
 /* 首次打开时的示例数据（中性占位，不是任何真实用户的数据）
@@ -6828,8 +6828,15 @@ function packPromptHtml(){
 
 /* ================= 视图：插件 ================= */
 var plugsOpen=false;
+function publicCloudInfo(){
+  return '<details class="card"><summary style="padding:16px;cursor:pointer">'+uiText('个人云端与 ChatGPT','Personal cloud & ChatGPT')+'</summary><div class="card-bd">'+
+    '<p>'+uiText('当前仅保存在本机。连接个人云端需要独立部署。首次迁移请使用完整备份，保留原件。','Local storage only. Cloud sync requires your own deployment. Keep a full backup before migration.')+'</p>'+
+    '<p>'+uiText('导入核验后，请从个人站点继续记录。此页面不会自动上传。','After verification, continue logging on your own site. This page never uploads automatically.')+'</p>'+
+    '<a class="btn sm" href="https://github.com/1Minmax1-hard/rushfit/tree/main/cloud" rel="noopener noreferrer" target="_blank">'+uiText('查看部署指南','Setup guide')+'</a></div></details>';
+}
 function viewPlugins(){
   var html = reportEntry();
+  html += publicCloudInfo();
   var onN = PLUGINS.filter(function(p){ return S.plugs[p.id]; }).length + (S.ui.noRecovery ? 0 : 1);
   html += '<div class="card howto' + (plugsOpen ? ' open' : '') + '"><button type="button" class="howto-hd" data-action="plugsToggle" aria-expanded="' + plugsOpen + '">' +
     '<span class="howto-title">已安装插件</span><span class="src" style="margin-left:auto">' + uiText('已开 ' + onN + ' / ' + (PLUGINS.length + 1), onN + ' of ' + (PLUGINS.length + 1) + ' on') + '</span>' +
@@ -9298,6 +9305,50 @@ function reportEntry(compact){
     '<strong>'+label+'</strong><span>'+uiText('训练、饮食与恢复','Training, meals & recovery')+'</span><i class="in-more" aria-hidden="true"></i></button>';
 }
 
+// Deliberately omit free text, account details and exercise names.
+function publicBrief(mode,today,options,analysis){
+  if(!validDay(today)||!['week','day'].includes(mode))throw Error('Invalid brief');
+  var week=mode==='week',dates=week?weekDatesOf(mondayOf(parse(today))):[today];
+  var days=dates.map(date=>{
+    var row={date};
+    if(week||options.training){
+      var plan=dayPlan(date);
+      row.planned=plan.historyUnknown||date>=today&&!S.goalConfigured&&!S.plans[weekKeyOf(date)]?.[dayIdxOf(date)]?'unknown':plan.type;
+      if(row.planned==='train')row.exercises=plan.exercises?.length||0;
+      if(date<=today){
+        var a=activityFor(date);
+        row.status=a.status;row.recordCompleteness=a.recordCompleteness;
+        if(validDay(a.deferredTo||''))row.deferredTo=a.deferredTo;
+        if(a.needsReview)row.needsReview=true;
+      }
+    }
+    return row;
+  });
+  if(!week){
+    var row=days[0],r=analysis||buildAnalysisReport([today],{...options,next:false,notes:false});
+    var raw=r.json(''),day=raw?JSON.parse(raw).records[0]:null;
+    if(options.training){
+      var sets=(S.logs[today]?.items||[]).flatMap(it=>it.sets.filter(s=>s.done).map(s=>({s,kind:itemMeasure(it,today)})));
+      if(sets.length)row.completedSets=sets.length;
+      var reps=0,volume=0;
+      for(var {s,kind} of sets)if(kind==='external'&&s.r>0&&s.w>0){reps+=Number(s.r);volume+=s.r*s.w;}
+      if(reps)row.weightedMeanKg=Math.round(volume/reps*100)/100;
+      var cardio=S.cardio?.[today]||[];
+      if(cardio.length)row.cardioMin=cardio.every(x=>Number(x.min)>0)?cardio.reduce((n,x)=>n+Number(x.min),0):null;
+    }
+    if(options.food&&day?.food)row.nutrients=day.food.totals;
+    if(options.food&&Number.isFinite(S.water?.[today]))row.waterMl=S.water[today]*250;
+    if(options.weight&&Number.isFinite(S.weights[today]))row.weightKg=S.weights[today];
+    if(options.recovery&&S.wellness?.[today]){
+      var v=S.wellness[today];
+      var summary={};
+      for(var [key,value] of Object.entries({sleepMin:v.sleep,fatigueOf5:v.fatigue,sorenessOf3:v.sore}))if(Number.isFinite(value))summary[key]=value;
+      if(Object.keys(summary).length)row.recovery=summary;
+    }
+    if(!options.training&&Object.keys(row).length===1)return '';
+  }
+  return JSON.stringify({schema:'rushfit.brief.v1',today,mode,days,rule:'Plans are not results. Unconfirmed or missing data means unknown. Logged activity may be partial.'});
+}
 function openReport(){
   if(el('aiReportDialog')?.open)return;
   el('aiReportDialog')?.remove();
@@ -9322,17 +9373,19 @@ function openReport(){
   box.setAttribute('aria-labelledby','reportTitle');
   box.innerHTML='<header><h2 id="reportTitle" tabindex="-1">'+u('导出给 AI','Export for AI')+'</h2>'+
     '<button type="button" data-report="close" class="report-close" aria-label="'+u('关闭','Close')+'">×</button></header>'+
-    '<div class="report-main"><div class="report-heading"><b>'+u('日期范围','Date range')+'</b><small id="reportRange" class="num"></small></div>'+
+    '<div class="report-main"><div class="report-period" role="group" aria-label="'+u('报告类型','Report type')+'">'+
+    [['full',u('完整报告','Full report')],['day',u('今日摘要','Today')],['week',u('本周计划','This week')]].map(([k,t])=>'<button type="button" data-brief-mode="'+k+'" aria-pressed="'+(k==='full')+'">'+t+'</button>').join('')+'</div>'+
+    '<div id="longRange"><div class="report-heading"><b>'+u('日期范围','Date range')+'</b><small id="reportRange" class="num"></small></div>'+
     '<div class="report-period" role="group" aria-label="'+u('日期范围','Date range')+'">'+
     [7,14,30,0].map(n=>'<button type="button" data-period="'+n+'" aria-pressed="'+(period===n)+'">'+(n?n+u(' 天',' days'):u('自选','Custom'))+'</button>').join('')+'</div>'+
-    '<div id="reportDates" hidden>'+dateInput('reportFrom',u('开始','From'),wdates(today,period)[0])+dateInput('reportTo',u('结束','Through'),today)+'</div>'+
+    '<div id="reportDates" hidden>'+dateInput('reportFrom',u('开始','From'),wdates(today,period)[0])+dateInput('reportTo',u('结束','Through'),today)+'</div></div><div id="briefGroups">'+
     '<div class="report-heading"><b>'+u('包含内容','Include')+'</b><small>'+u('按有记录的天数统计','Days logged')+'</small></div>'+
     '<div class="report-choices">'+groups.map(pair=>check(pair[0],pair[1])).join('')+'</div>'+
-    '<div class="report-extras">'+check('json',u('AI 专用 JSON','AI JSON'),true)+check('brief',u('仅运动状态','Activity status only'),true)+check('legacy',u('逐日格式（v1）','Daily format (v1)'),true)+'</div>'+
+    '</div><div id="longOptions"><div class="report-extras">'+check('json',u('AI 专用 JSON','AI JSON'),true)+check('brief',u('仅运动状态','Activity status only'),true)+check('legacy',u('逐日格式（v1）','Daily format (v1)'),true)+'</div>'+
     '<div class="report-extras">'+check('next',u('附未来 7 天训练计划','Add next 7 days of plans'),true)+check('notes',u('附训练备注','Include workout notes'),true)+'</div>'+
     '<label class="report-heading" for="reportContext"><b>'+u('补充情况或问题','Context or question')+'</b><small>'+u('选填','Optional')+'</small></label>'+
     '<textarea id="reportContext" class="input" rows="2" maxlength="600" placeholder="'+u('例如，这周漏记了两次运动，下周只能居家训练。','E.g. I missed two logs and can only train at home next week.')+'"></textarea>'+
-    '<div id="reportHint" role="status"></div><details id="reportPreview"><summary>'+u('预览完整报告','Preview full report')+' <small id="reportSize"></small></summary>'+
+    '</div><div id="reportHint" role="status"></div><details id="reportPreview"><summary>'+u('预览完整报告','Preview full report')+' <small id="reportSize"></small></summary>'+
     '<textarea readonly spellcheck="false" id="reportText" aria-label="'+u('报告全文','Full report')+'"></textarea></details>'+
     '<small class="report-privacy">'+u('仅在本机生成。发送前请核对食物、动作名称和备注。','Created on this device. Review food and exercise names and any notes before sharing.')+'</small></div>'+
     '<footer><p role="status" id="reportStatus"></p><div>'+action('download',u('下载 TXT','Save TXT'))+
@@ -9342,8 +9395,33 @@ function openReport(){
   var controls=Array.from(box.querySelectorAll('footer button')),transferText='';
   function status(msg){at('reportStatus').textContent=msg;}
   function checked(key){return at('report-'+key).checked;}
+  var mode='full',privacy=box.querySelector('.report-privacy'),originalPrivacy=privacy.textContent;
   function update(){
+    at('longRange').hidden=at('longOptions').hidden=mode!=='full';
+    at('briefGroups').hidden=mode==='week';
+    if(mode!=='full'){
+      status('');
+      box.querySelector('.report-privacy').textContent=u('仅在本机生成。复制后可粘贴到自己的 ChatGPT 对话。','Generated locally. Copy and paste into your ChatGPT chat.');
+      var opts=Object.fromEntries(groups.map(([key])=>[key,checked(key)]));
+      transferText=output.value='';report=null;
+      try{
+        var analysis=mode==='day'?buildAnalysisReport([today],opts):null;
+        transferText=publicBrief(mode,today,opts,analysis);
+        if(mode==='day'){
+          var counts=analysis.counts;
+          groups.forEach(([key])=>at('days-'+key).textContent=reportDays(counts[key]));
+        }
+        at('reportHint').textContent=!transferText?u('所选内容暂无记录','No selected records'):mode==='week'?u('周一至周日 · 计划与实际状态分列','Monday to Sunday · Plans and status shown separately'):u('仅含所选摘要，不含名称和备注','Selected summaries only. No names or notes.');
+      }catch(err){transferText='';at('reportHint').textContent=u('无法读取摘要，请检查记录','Check your records and try again');}
+      report={canExport:!!transferText};
+      controls.forEach(b=>b.disabled=!transferText);preview.hidden=!transferText;
+      output.value=transferText;
+      at('reportSize').textContent=transferText.length+u(' 字符',' characters');
+      box.querySelector('[data-report="download"]').textContent=u('下载 JSON','Save JSON');
+      return;
+    }
     status('');
+    privacy.textContent=originalPrivacy;
     var dates=period?wdates(today,period):reportDates(at('reportFrom').value,at('reportTo').value);
     var opts={notes:checked('notes'),next:checked('next')};
     groups.forEach(([key])=>{opts[key]=checked(key);});
@@ -9370,10 +9448,12 @@ function openReport(){
     updateText();
   }
   function updateText(){
+    if(mode!=='full')return;
     status('');
     var json=checked('json'),available=json&&checked('training');
     at('report-brief').parentElement.hidden=!available;
     var brief=available&&checked('brief');
+    if(!report?.canExport){transferText=output.value='';return;}
     at('report-legacy').parentElement.hidden=!brief;
     context.disabled=brief;
     if(brief&&!report?.brief()){
@@ -9402,8 +9482,8 @@ function openReport(){
     }
     if(box.open)status(ok?u('报告已复制，可以粘贴到 AI 对话。','Copied. Paste into your AI chat.'):u('已选中全文，请长按复制。','Text selected. Long press to copy.'));
   }
-  function filename(){return checked('json')&&checked('training')&&checked('brief')?report.filename.replace('.txt','-activity.json'):checked('json')?report.filename.replace('.txt','.json'):report.filename;}
-  function mime(){return checked('json')?'application/json':'text/plain';}
+  function filename(){if(mode!=='full')return 'RushFit-'+mode+'-'+today+'.json';return checked('json')&&checked('training')&&checked('brief')?report.filename.replace('.txt','-activity.json'):checked('json')?report.filename.replace('.txt','.json'):report.filename;}
+  function mime(){return mode!=='full'||checked('json')?'application/json':'text/plain';}
   function download(){
     var url=URL.createObjectURL(new Blob([transferText],{type:mime()+';charset=utf-8'}));
     var link=document.createElement('a');
@@ -9425,6 +9505,11 @@ function openReport(){
     var b=e.target.closest('button');
     if(e.target===box||b?.dataset.report==='close'){box.close();return;}
     if(!b||b.disabled)return;
+    if(b.dataset.briefMode){
+      mode=b.dataset.briefMode;
+      box.querySelectorAll('[data-brief-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+      update();return;
+    }
     if(b.hasAttribute('data-period')){
       period=Number(b.dataset.period);
       box.querySelectorAll('[data-period]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
@@ -9446,7 +9531,7 @@ function openReport(){
   context.addEventListener('input',updateText);
   preview.addEventListener('toggle',()=>{
     if(!preview.open)return;
-    if(checked('json')&&transferText&&document.activeElement!==output&&!(checked('training')&&checked('brief')))
+    if(mode==='full'&&checked('json')&&transferText&&document.activeElement!==output&&!(checked('training')&&checked('brief')))
       output.value=report.json(context.value,true);
     preview.scrollIntoView({block:'nearest'});
   });
